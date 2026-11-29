@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Agriculture
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -29,6 +30,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -50,6 +52,7 @@ import com.example.model.SavedDiagnosisEntity
 import com.example.model.UrgencyLevel
 import com.example.ui.components.ExpenseEntryDialog
 import com.example.ui.components.UrgencyPill
+import com.example.ui.theme.AzulCieloNasa
 import com.example.ui.theme.BlancoPuro
 import com.example.ui.theme.BordeSutil
 import com.example.ui.theme.DoradoAltiplano
@@ -69,6 +72,7 @@ fun NotebookScreen(
     totalCostBs: Double,
     onOpenSavedDiagnosis: (SavedDiagnosisEntity) -> Unit,
     onDeleteSavedDiagnosis: (Long) -> Unit,
+    onGenerateSavedPdf: (SavedDiagnosisEntity) -> Unit = {},
     onAddCostEntry: (
         parcelaName: String,
         cropName: String,
@@ -223,6 +227,7 @@ fun NotebookScreen(
                             saved = saved,
                             formattedDate = dateFormatter.format(Date(saved.timestampMillis)),
                             onOpen = { onOpenSavedDiagnosis(saved) },
+                            onGeneratePdf = { onGenerateSavedPdf(saved) },
                             onDelete = { onDeleteSavedDiagnosis(saved.id) }
                         )
                     }
@@ -329,6 +334,7 @@ private fun SavedParcelCard(
     saved: SavedDiagnosisEntity,
     formattedDate: String,
     onOpen: () -> Unit,
+    onGeneratePdf: () -> Unit,
     onDelete: () -> Unit
 ) {
     val urgency = runCatching { UrgencyLevel.valueOf(saved.urgencyName) }.getOrDefault(UrgencyLevel.MEDIO)
@@ -389,6 +395,39 @@ private fun SavedParcelCard(
                         contentDescription = "Eliminar registro de parcela",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onOpen,
+                    border = BorderStroke(1.2.dp, VerdeHojaCultivo),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                ) {
+                    Text("Ver ficha", color = VerdeBosqueAndino)
+                }
+
+                OutlinedButton(
+                    onClick = onGeneratePdf,
+                    border = BorderStroke(1.5.dp, AzulCieloNasa),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("saved_parcel_pdf_button_${saved.id}")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.PictureAsPdf,
+                        contentDescription = null,
+                        tint = AzulCieloNasa,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text("Reporte PDF", color = AzulCieloNasa)
                 }
             }
         }

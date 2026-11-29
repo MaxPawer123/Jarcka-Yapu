@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AttachMoney
 import androidx.compose.material.icons.filled.BookmarkAdded
 import androidx.compose.material.icons.filled.Eco
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Spa
@@ -150,7 +151,8 @@ fun DiagnosisResultScreen(
         laborDays: Double,
         laborDailyRateBs: Double,
         notes: String
-    ) -> Unit
+    ) -> Unit,
+    onGeneratePdf: (Diagnosis) -> Unit = {}
 ) {
     val model = remember(diagnosis, municipality, climate) {
         diagnosis.toDiagnosisModel(
@@ -165,7 +167,8 @@ fun DiagnosisResultScreen(
         climate = climate,
         onBack = onBack,
         onSaveToParcela = onSaveToParcela,
-        onSaveExpense = onSaveExpense
+        onSaveExpense = onSaveExpense,
+        onGeneratePdf = onGeneratePdf
     )
 }
 
@@ -193,7 +196,8 @@ fun DiagnosisResultScreen(
         laborDays: Double,
         laborDailyRateBs: Double,
         notes: String
-    ) -> Unit
+    ) -> Unit,
+    onGeneratePdf: (Diagnosis) -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
 
@@ -602,6 +606,26 @@ fun DiagnosisResultScreen(
                         Spacer(Modifier.width(6.dp))
                         Text("WhatsApp", color = UrgenciaVerde)
                     }
+                }
+
+                Button(
+                    onClick = {
+                        onGeneratePdf(
+                            diagnosis.copy(
+                                parcelaName = parcelaInput.ifBlank { diagnosis.parcelaName },
+                                crossClimateAlert = crossAlert
+                            )
+                        )
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = AzulCieloNasa),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 54.dp)
+                        .testTag("generate_pdf_report_button")
+                ) {
+                    Icon(Icons.Filled.PictureAsPdf, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Generar Reporte PDF")
                 }
             }
         }

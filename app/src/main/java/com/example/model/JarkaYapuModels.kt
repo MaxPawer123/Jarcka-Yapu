@@ -440,3 +440,16 @@ sealed interface ScanUiState {
     data class Success(val result: DiagnosisResult) : ScanUiState
     data class Error(val message: String, val canRetry: Boolean = true) : ScanUiState
 }
+
+sealed interface PdfExportState {
+    data object Idle : PdfExportState
+    data object Generating : PdfExportState
+    data class Ready(
+        val filePath: String,
+        val shareUriString: String,
+        val fileName: String,
+        val cropTitle: String,
+        val problemTitle: String
+    ) : PdfExportState
+    data class Error(val message: String) : PdfExportState
+}

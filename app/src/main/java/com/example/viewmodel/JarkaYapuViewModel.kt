@@ -13,13 +13,18 @@ import com.example.data.repository.JarkaYapuRepository
 import com.example.model.ConnectivityMode
 import com.example.model.CostEntryEntity
 import com.example.model.CropType
+import com.example.model.Diagnosis
 import com.example.model.DiagnosisResult
 import com.example.model.Municipality
 import com.example.model.MunicipalityClimate
 import com.example.model.NasaSoilProfile
+import com.example.model.PdfExportState
+import com.example.model.ProblemCategory
 import com.example.model.SavedDiagnosisEntity
 import com.example.model.ScanUiState
+import com.example.model.UrgencyLevel
 import com.example.network.GeminiVisionService
+import com.example.pdf.DiagnosisPdfReportGenerator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -104,6 +109,9 @@ class JarkaYapuViewModel(application: Application) : AndroidViewModel(applicatio
     private val _snackbarMessage = MutableStateFlow<String?>(null)
     val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
 
+    private val _pdfExportState = MutableStateFlow<PdfExportState>(PdfExportState.Idle)
+    val pdfExportState: StateFlow<PdfExportState> = _pdfExportState.asStateFlow()
+
     fun toggleConnectivityMode() {
         val next = if (_connectivityMode.value == ConnectivityMode.OFFLINE_CAMPO) {
             ConnectivityMode.ONLINE_NUBE
@@ -130,15 +138,18 @@ class JarkaYapuViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun getCurrentClimate(): MunicipalityClimate {
         val muni = _selectedMunicipality.value
-        return LocalAgronomyDataset.municipalityClimates[municipalityKeyOrDefault(muni)]!!
+        return LocalAgronomyDataset.municipalityClimates[municipalityKeyOrDefault(muni)]
+            ?: LocalAgronomyDataset.municipalityClimates.getValue(Municipality.SICA_SICA)
     }
 
     fun getClimateFor(municipality: Municipality): MunicipalityClimate {
-        return LocalAgronomyDataset.municipalityClimates[municipality]!!
+        return LocalAgronomyDataset.municipalityClimates[municipality]
+            ?: LocalAgronomyDataset.municipalityClimates.getValue(Municipality.SICA_SICA)
     }
 
     fun getSoilProfileFor(municipality: Municipality): NasaSoilProfile {
-        return LocalAgronomyDataset.nasaSoilProfiles[municipality]!!
+        return LocalAgronomyDataset.nasaSoilProfiles[municipality]
+            ?: LocalAgronomyDataset.nasaSoilProfiles.getValue(Municipality.SICA_SICA)
     }
 
     private fun municipalityKeyOrDefault(municipality: Municipality): Municipality {
@@ -231,22 +242,26 @@ class JarkaYapuViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             _scanUiState.value = ScanUiState.Loading
             try {
-                val result = if (directBitmap != null) {
-                    val prompt = geminiVisionService.buildAgronomyPrompt(
-                        municipality = _selectedMunicipality.value,
-                        farmerNote = _farmerNote.value
-                    )
-                    geminiVisionService.diagnoseCropFromBitmap(
-                        bitmap = directBitmap,
-                        prompt = prompt,
-                        photoUri = photoUri?.toString()
-                    )
-                } else {
-                    geminiVisionService.analyzeCropPhoto(
-                        imageUri = photoUri!!,
-                        municipality = _selectedMunicipality.value,
-                        farmerNote = _farmerNote.value
-                    )
+                val result = when {
+                    directBitmap != null -> {
+                        val prompt = geminiVisionService.buildAgronomyPrompt(
+                            municipality = _selectedMunicipality.value,
+                            farmerNote = _farmerNote.value
+                        )
+                        geminiVisionService.diagnoseCropFromBitmap(
+                            bitmap = directBitmap,
+                            prompt = prompt,
+                            photoUri = photoUri?.toString()
+                        )
+                    }
+                    photoUri != null -> {
+                        geminiVisionService.analyzeCropPhoto(
+                            imageUri = photoUri,
+                            municipality = _selectedMunicipality.value,
+                            farmerNote = _farmerNote.value
+                        )
+                    }
+                    else -> throw IllegalStateException("Primero toma una foto o elige una imagen.")
                 }
                 _scanUiState.value = ScanUiState.Success(result)
                 _activeDiagnosis.value = result
@@ -338,6 +353,114 @@ class JarkaYapuViewModel(application: Application) : AndroidViewModel(applicatio
         repository.clearCustomLogo()
         _customLogoPath.value = null
         _snackbarMessage.value = "Se restauró el emblema oficial de Jark'a Yapu."
+    }
+
+    fun generatePdfReport(diagnosis: Diagnosis) {
+        if (_pdfExportState.value is PdfExportState.Generating) return
+        viewModelScope.launch {
+            _pdfExportState.value = PdfExportState.Generating
+            try {
+                val readyState = DiagnosisPdfReportGenerator.generateDiagnosisPdfReport(
+                    context = getApplication(),
+                    diagnosis = diagnosis,
+                    creatorCredit = _creatorCredit.value,
+                    customLogoPath = _customLogoPath.value
+                )
+                _pdfExportState.value = readyState
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _pdfExportState.value = PdfExportState.Error(
+                    e.localizedMessage ?: "No se pudo generar el reporte PDF del diagnóstico."
+                )
+            }
+        }
+    }
+
+    fun generatePdfReport(savedEntity: SavedDiagnosisEntity) {
+        val municipality = Municipality.entries.firstOrNull {
+            it.displayName.equals(savedEntity.municipalityName, ignoreCase = true)
+        } ?: _selectedMunicipality.value
+        val category = runCatching { ProblemCategory.valueOf(savedEntity.categoryName) }
+            .getOrDefault(ProblemCategory.HONGO_ENFERMEDAD)
+        val urgency = runCatching { UrgencyLevel.valueOf(savedEntity.urgencyName) }
+            .getOrDefault(UrgencyLevel.MEDIO)
+
+        val diagnosis = Diagnosis(
+            id = savedEntity.id,
+            parcelaName = savedEntity.parcelaName,
+            municipality = municipality,
+            cropId = savedEntity.cropDisplayName.lowercase(),
+            cropName = savedEntity.cropDisplayName,
+            pestId = savedEntity.diagnosisCode,
+            commonName = savedEntity.commonName,
+            localName = savedEntity.localName,
+            scientificName = savedEntity.scientificName,
+            category = category,
+            urgency = urgency,
+            observedSymptoms = savedEntity.symptomsJoined.split("||").filter { it.isNotBlank() },
+            recommendedOrganic = savedEntity.organicName,
+            recommendedChemical = savedEntity.chemicalActive,
+            crossClimateAlert = savedEntity.crossClimateAlert,
+            harvestImpactAlert = savedEntity.harvestImpactAlert,
+            organicIngredients = savedEntity.organicIngredientsJoined.split("||").filter { it.isNotBlank() },
+            organicSteps = savedEntity.organicStepsJoined.split("||").filter { it.isNotBlank() },
+            organicApplication = savedEntity.organicApplication,
+            chemicalDosage = savedEntity.chemicalDosage,
+            chemicalFrequency = savedEntity.chemicalFrequency,
+            preHarvestDays = savedEntity.chemicalCarenciaDays,
+            chemicalSafety = savedEntity.chemicalSafety,
+            culturalPrevention = savedEntity.culturalJoined.split("||").filter { it.isNotBlank() },
+            referenceResKey = savedEntity.referenceResKey,
+            photoUri = savedEntity.photoUri,
+            isFromCloudAi = savedEntity.isFromCloudAi,
+            createdAtMillis = savedEntity.timestampMillis
+        )
+        generatePdfReport(diagnosis)
+    }
+
+    fun saveCurrentPdfToDevice(onRequireSafPicker: (suggestedFileName: String) -> Unit) {
+        val ready = _pdfExportState.value as? PdfExportState.Ready ?: return
+        viewModelScope.launch {
+            val result = DiagnosisPdfReportGenerator.savePdfToDownloads(
+                context = getApplication(),
+                sourceFilePath = ready.filePath,
+                fileName = ready.fileName
+            )
+            result.onSuccess { savedLabel ->
+                if (savedLabel != null) {
+                    _snackbarMessage.value = "PDF guardado en el teléfono: $savedLabel"
+                } else {
+                    onRequireSafPicker(ready.fileName)
+                }
+            }.onFailure {
+                onRequireSafPicker(ready.fileName)
+            }
+        }
+    }
+
+    fun exportCurrentPdfToUri(targetUri: Uri) {
+        val ready = _pdfExportState.value as? PdfExportState.Ready ?: return
+        viewModelScope.launch {
+            val result = DiagnosisPdfReportGenerator.copyPdfToUri(
+                context = getApplication(),
+                sourceFilePath = ready.filePath,
+                targetUri = targetUri
+            )
+            result.onSuccess {
+                _snackbarMessage.value = "Reporte PDF guardado en el teléfono."
+            }.onFailure { err ->
+                _snackbarMessage.value = err.localizedMessage ?: "No se pudo guardar el reporte PDF."
+            }
+        }
+    }
+
+    fun notifyMessage(message: String) {
+        _snackbarMessage.value = message
+    }
+
+    fun dismissPdfExportDialog() {
+        _pdfExportState.value = PdfExportState.Idle
     }
 
     fun consumeSnackbar() {

@@ -26,7 +26,7 @@ import com.example.model.WeatherAlert
         SavedDiagnosisEntity::class,
         CostEntryEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 @TypeConverters(JarkaRoomConverters::class)

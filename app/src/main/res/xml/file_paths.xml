@@ -3,6 +3,9 @@
     <cache-path
         name="camera_photos"
         path="camera_photos/" />
+    <cache-path
+        name="pdf_reports"
+        path="reports/" />
     <files-path
         name="custom_logos"
         path="logos/" />

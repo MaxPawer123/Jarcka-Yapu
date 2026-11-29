@@ -284,7 +284,8 @@ fun WeatherAlertsScreen(
         OfflineWeatherMockCache.cachedAlertsByMunicipality[activeMunicipality].orEmpty()
     }
     val climateSummary = remember(activeMunicipality) {
-        LocalAgronomyDataset.municipalityClimates[activeMunicipality]!!
+        LocalAgronomyDataset.municipalityClimates[activeMunicipality]
+            ?: LocalAgronomyDataset.municipalityClimates.getValue(Municipality.SICA_SICA)
     }
 
     LazyColumn(

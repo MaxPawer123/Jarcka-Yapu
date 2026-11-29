@@ -8,4 +8,6 @@
     <string name="nav_notebook">Cuaderno</string>
     <string name="default_creator_credit">Jark\'a Yapu · Provincia Aroma</string>
     <string name="share_chooser_title">Compartir diagnóstico agrícola</string>
+    <string name="pdf_share_chooser_title">Compartir reporte PDF agrícola</string>
+    <string name="pdf_open_chooser_title">Abrir reporte PDF</string>
 </resources>

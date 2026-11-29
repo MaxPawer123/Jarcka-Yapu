@@ -28,15 +28,20 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -64,6 +69,7 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.model.ConnectivityMode
 import com.example.model.DiagnosisResult
+import com.example.model.PdfExportState
 import com.example.model.ProblemCategory
 import com.example.model.UrgencyLevel
 import com.example.ui.theme.AzulCieloNasa
@@ -599,3 +605,158 @@ fun shareDiagnosisViaWhatsApp(
         context.startActivity(chooserFallback)
     }
 }
+
+@Composable
+fun PdfExportDialog(
+    state: PdfExportState,
+    onSaveToPhone: () -> Unit,
+    onSharePdf: () -> Unit,
+    onOpenPdf: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    if (state is PdfExportState.Idle) return
+
+    AlertDialog(
+        onDismissRequest = {
+            if (state !is PdfExportState.Generating) onDismiss()
+        },
+        icon = {
+            Icon(
+                imageVector = Icons.Filled.PictureAsPdf,
+                contentDescription = null,
+                tint = when (state) {
+                    is PdfExportState.Error -> UrgenciaRojo
+                    else -> VerdeBosqueAndino
+                },
+                modifier = Modifier.size(32.dp)
+            )
+        },
+        title = {
+            Text(
+                text = when (state) {
+                    is PdfExportState.Generating -> "Generando reporte PDF"
+                    is PdfExportState.Ready -> "Reporte PDF listo"
+                    is PdfExportState.Error -> "No se pudo generar el PDF"
+                    PdfExportState.Idle -> ""
+                },
+                style = MaterialTheme.typography.titleLarge,
+                color = VerdeBosqueAndino
+            )
+        },
+        text = {
+            when (state) {
+                is PdfExportState.Generating -> {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        CircularProgressIndicator(color = VerdeBosqueAndino)
+                        Text(
+                            text = "Preparando documento técnico A4 con los 5 bloques del diagnóstico...",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+                is PdfExportState.Ready -> {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Surface(
+                            color = VerdeMentaSuave,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, VerdeHojaCultivo.copy(alpha = 0.35f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "${state.cropTitle} · ${state.problemTitle}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = VerdeBosqueAndino,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Archivo: ${state.fileName}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = VerdeHojaCultivo,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        Button(
+                            onClick = onSaveToPhone,
+                            colors = ButtonDefaults.buttonColors(containerColor = VerdeBosqueAndino),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp)
+                                .testTag("pdf_save_button")
+                        ) {
+                            Icon(Icons.Filled.Download, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Guardar en teléfono")
+                        }
+
+                        Button(
+                            onClick = onSharePdf,
+                            colors = ButtonDefaults.buttonColors(containerColor = TerracotaQuinua),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp)
+                                .testTag("pdf_share_button")
+                        ) {
+                            Icon(Icons.Filled.Share, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Compartir PDF")
+                        }
+
+                        OutlinedButton(
+                            onClick = onOpenPdf,
+                            border = BorderStroke(1.5.dp, AzulCieloNasa),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp)
+                                .testTag("pdf_open_button")
+                        ) {
+                            Icon(Icons.Filled.OpenInNew, contentDescription = null, tint = AzulCieloNasa)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Abrir / Ver PDF", color = AzulCieloNasa)
+                        }
+                    }
+                }
+                is PdfExportState.Error -> {
+                    Surface(
+                        color = UrgenciaRojoFondo,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, UrgenciaRojo.copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = state.message,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = UrgenciaRojo,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+                PdfExportState.Idle -> Unit
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            if (state !is PdfExportState.Generating) {
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("pdf_close_button")
+                ) {
+                    Text("Cerrar")
+                }
+            }
+        }
+    )
+}
+

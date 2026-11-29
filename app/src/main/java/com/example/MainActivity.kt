@@ -1,9 +1,12 @@
 package com.example
 
+import android.content.ActivityNotFoundException
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,11 +66,14 @@ import androidx.navigation.compose.rememberNavController
 import com.example.app.configureAppCheck
 import com.example.model.AppModule
 import com.example.model.ConnectivityMode
+import com.example.model.PdfExportState
+import com.example.pdf.DiagnosisPdfReportGenerator
 import com.example.ui.WeatherAlertsScreen
 import com.example.ui.camera.CropCameraScreen
 import com.example.ui.components.BrandAvatarBadge
 import com.example.ui.components.BrandCustomizationDialog
 import com.example.ui.components.ConnectivityModeSwitchPill
+import com.example.ui.components.PdfExportDialog
 import com.example.ui.screens.ClimateScreen
 import com.example.ui.screens.DiagnosisResultScreen
 import com.example.ui.screens.DiagnosisScreen
@@ -122,9 +129,21 @@ fun JarkaYapuApp(
     val creatorCredit by viewModel.creatorCredit.collectAsStateWithLifecycle()
     val customLogoPath by viewModel.customLogoPath.collectAsStateWithLifecycle()
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
+    val pdfExportState by viewModel.pdfExportState.collectAsStateWithLifecycle()
 
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     var showBrandDialog by remember { mutableStateOf(false) }
+
+    val createPdfDocumentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { targetUri ->
+        if (targetUri != null) {
+            viewModel.exportCurrentPdfToUri(targetUri)
+        } else {
+            viewModel.notifyMessage("Guardado de PDF cancelado.")
+        }
+    }
 
     LaunchedEffect(snackbarMessage) {
         val msg = snackbarMessage
@@ -293,6 +312,9 @@ fun JarkaYapuApp(
                                     laborDailyRateBs = rate,
                                     notes = notes
                                 )
+                            },
+                            onGeneratePdf = { diagnosisModel ->
+                                viewModel.generatePdfReport(diagnosisModel)
                             }
                         )
                     } else {
@@ -350,6 +372,7 @@ fun JarkaYapuApp(
                                     totalCostBs = totalCostBs,
                                     onOpenSavedDiagnosis = { viewModel.openSavedDiagnosis(it) },
                                     onDeleteSavedDiagnosis = { viewModel.deleteSavedDiagnosis(it) },
+                                    onGenerateSavedPdf = { viewModel.generatePdfReport(it) },
                                     onAddCostEntry = { parcela, crop, title, inputName, inputCost, days, rate, notes ->
                                         viewModel.addCostEntry(
                                             parcelaName = parcela,
@@ -394,6 +417,50 @@ fun JarkaYapuApp(
                     analyzeImmediately = analyzeImmediately
                 )
             }
+        )
+    }
+
+    if (pdfExportState !is PdfExportState.Idle) {
+        PdfExportDialog(
+            state = pdfExportState,
+            onSaveToPhone = {
+                viewModel.saveCurrentPdfToDevice { suggestedName ->
+                    createPdfDocumentLauncher.launch(suggestedName)
+                }
+            },
+            onSharePdf = {
+                val ready = pdfExportState as? PdfExportState.Ready
+                if (ready != null) {
+                    val shareIntent = DiagnosisPdfReportGenerator.buildSharePdfIntent(
+                        context = context,
+                        shareUriString = ready.shareUriString,
+                        cropTitle = ready.cropTitle,
+                        problemTitle = ready.problemTitle
+                    )
+                    try {
+                        context.startActivity(shareIntent)
+                    } catch (_: Exception) {
+                        viewModel.notifyMessage("No hay aplicaciones disponibles para compartir archivos PDF.")
+                    }
+                }
+            },
+            onOpenPdf = {
+                val ready = pdfExportState as? PdfExportState.Ready
+                if (ready != null) {
+                    val openIntent = DiagnosisPdfReportGenerator.buildOpenPdfIntent(
+                        context = context,
+                        shareUriString = ready.shareUriString
+                    )
+                    try {
+                        context.startActivity(openIntent)
+                    } catch (_: ActivityNotFoundException) {
+                        viewModel.notifyMessage("No se encontró un lector PDF instalado. Puedes guardarlo o compartirlo.")
+                    } catch (_: Exception) {
+                        viewModel.notifyMessage("No se pudo abrir el visor PDF en este teléfono.")
+                    }
+                }
+            },
+            onDismiss = { viewModel.dismissPdfExportDialog() }
         )
     }
 }

@@ -39,78 +39,82 @@ private const val FALLBACK_MODEL = "gemini-3.5-flash-lite"
  */
 class GeminiVisionService(private val context: Context) {
 
-    private val diagnosisSchema = Schema.obj(
-        properties = mapOf(
-            "cropName" to Schema.string(
-                description = "Nombre del cultivo detectado en español (ej. Quinua, Haba, Papa, Zanahoria, Cebada, Alfalfa)"
-            ),
-            "commonName" to Schema.string(
-                description = "Nombre común de la plaga, enfermedad o deficiencia"
-            ),
-            "localName" to Schema.string(
-                description = "Nombre local o andino equivalente en Bolivia"
-            ),
-            "scientificName" to Schema.string(
-                description = "Nombre científico si aplica o 'No determinado'"
-            ),
-            "category" to Schema.enumeration(
-                values = listOf("INSECTO_PLAGA", "HONGO_ENFERMEDAD", "DEFICIENCIA_NUTRICIONAL"),
-                description = "Categoría del problema agrícola"
-            ),
-            "keySymptoms" to Schema.array(
-                items = Schema.string(),
-                description = "Exactamente 3 viñetas cortas con síntomas visuales observados en la fotografía"
-            ),
-            "urgency" to Schema.enumeration(
-                values = listOf("BAJO", "MEDIO", "ALTO"),
-                description = "Nivel de urgencia"
-            ),
-            "harvestImpactAlert" to Schema.string(
-                description = "Alerta breve del impacto en la cosecha"
-            ),
-            "organicName" to Schema.string(
-                description = "Nombre del tratamiento orgánico o bioinsumo local"
-            ),
-            "organicIngredients" to Schema.array(
-                items = Schema.string(),
-                description = "Lista de ingredientes locales para mochila de 20 litros"
-            ),
-            "organicSteps" to Schema.array(
-                items = Schema.string(),
-                description = "Pasos cortos de preparación del bioinsumo"
-            ),
-            "organicApplication" to Schema.string(
-                description = "Cómo y a qué hora aplicar el preparado orgánico"
-            ),
-            "chemicalActive" to Schema.string(
-                description = "Principio activo químico recomendado solo para casos severos"
-            ),
-            "chemicalDosage20L" to Schema.string(
-                description = "Dosis exacta en ml o g por mochila de 20 litros"
-            ),
-            "chemicalFrequency" to Schema.string(
-                description = "Frecuencia de aplicación"
-            ),
-            "preHarvestDays" to Schema.integer(
-                description = "Días de carencia antes de cosechar"
-            ),
-            "chemicalSafety" to Schema.string(
-                description = "Advertencia práctica de seguridad para el agricultor"
-            ),
-            "culturalPrevention" to Schema.array(
-                items = Schema.string(),
-                description = "Lista de 3 a 4 prácticas culturales sin costo en insumos"
-            ),
-            "crossClimateAlert" to Schema.string(
-                description = "Recomendación cruzada considerando heladas, lluvias o vientos del Altiplano"
+    private val diagnosisSchema by lazy {
+        Schema.obj(
+            properties = mapOf(
+                "cropName" to Schema.string(
+                    description = "Nombre del cultivo detectado en español (ej. Quinua, Haba, Papa, Zanahoria, Cebada, Alfalfa)"
+                ),
+                "commonName" to Schema.string(
+                    description = "Nombre común de la plaga, enfermedad o deficiencia"
+                ),
+                "localName" to Schema.string(
+                    description = "Nombre local o andino equivalente en Bolivia"
+                ),
+                "scientificName" to Schema.string(
+                    description = "Nombre científico si aplica o 'No determinado'"
+                ),
+                "category" to Schema.enumeration(
+                    values = listOf("INSECTO_PLAGA", "HONGO_ENFERMEDAD", "DEFICIENCIA_NUTRICIONAL"),
+                    description = "Categoría del problema agrícola"
+                ),
+                "keySymptoms" to Schema.array(
+                    items = Schema.string(),
+                    description = "Exactamente 3 viñetas cortas con síntomas visuales observados en la fotografía"
+                ),
+                "urgency" to Schema.enumeration(
+                    values = listOf("BAJO", "MEDIO", "ALTO"),
+                    description = "Nivel de urgencia"
+                ),
+                "harvestImpactAlert" to Schema.string(
+                    description = "Alerta breve del impacto en la cosecha"
+                ),
+                "organicName" to Schema.string(
+                    description = "Nombre del tratamiento orgánico o bioinsumo local"
+                ),
+                "organicIngredients" to Schema.array(
+                    items = Schema.string(),
+                    description = "Lista de ingredientes locales para mochila de 20 litros"
+                ),
+                "organicSteps" to Schema.array(
+                    items = Schema.string(),
+                    description = "Pasos cortos de preparación del bioinsumo"
+                ),
+                "organicApplication" to Schema.string(
+                    description = "Cómo y a qué hora aplicar el preparado orgánico"
+                ),
+                "chemicalActive" to Schema.string(
+                    description = "Principio activo químico recomendado solo para casos severos"
+                ),
+                "chemicalDosage20L" to Schema.string(
+                    description = "Dosis exacta en ml o g por mochila de 20 litros"
+                ),
+                "chemicalFrequency" to Schema.string(
+                    description = "Frecuencia de aplicación"
+                ),
+                "preHarvestDays" to Schema.integer(
+                    description = "Días de carencia antes de cosechar"
+                ),
+                "chemicalSafety" to Schema.string(
+                    description = "Advertencia práctica de seguridad para el agricultor"
+                ),
+                "culturalPrevention" to Schema.array(
+                    items = Schema.string(),
+                    description = "Lista de 3 a 4 prácticas culturales sin costo en insumos"
+                ),
+                "crossClimateAlert" to Schema.string(
+                    description = "Recomendación cruzada considerando heladas, lluvias o vientos del Altiplano"
+                )
             )
         )
-    )
+    }
 
-    private val sharedGenerationConfig = generationConfig {
-        responseMimeType = "application/json"
-        responseSchema = diagnosisSchema
-        temperature = 0.2f
+    private val sharedGenerationConfig by lazy {
+        generationConfig {
+            responseMimeType = "application/json"
+            responseSchema = diagnosisSchema
+            temperature = 0.2f
+        }
     }
 
     private val primaryModel by lazy {
