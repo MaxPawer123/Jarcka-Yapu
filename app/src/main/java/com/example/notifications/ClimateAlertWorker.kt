@@ -5,7 +5,14 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.data.BoliviaLocations
 import com.example.data.local.JarkaYapuDatabase
+import com.example.data.repository.LocationRepository
+import com.example.data.repository.WeatherRepository
+import com.example.model.NasaPowerAgroSeries
+import com.example.model.NasaPowerPeriod
 import com.example.network.ClimaBoliviaService
+import com.example.network.OpenMeteoService
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class ClimateAlertWorker(
     appContext: Context,
@@ -13,9 +20,9 @@ class ClimateAlertWorker(
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result {
-        return executeMonitoringCheck(
+        return executeActiveLocationMonitoringCheck(
             context = applicationContext,
-            climaService = ClimaBoliviaService()
+            openMeteoService = OpenMeteoService()
         )
     }
 
@@ -24,6 +31,68 @@ class ClimateAlertWorker(
         private const val KEY_BOLIVIA_DEPARTMENT_ID = "selected_bolivia_department"
         private const val KEY_BOLIVIA_PROVINCE_ID = "selected_bolivia_province"
 
+        internal suspend fun executeActiveLocationMonitoringCheck(
+            context: Context,
+            openMeteoService: OpenMeteoService = OpenMeteoService(),
+            ignoreCooldown: Boolean = false
+        ): Result {
+            if (!ClimateNotificationHelper.isAlertsEnabled(context)) {
+                return Result.success()
+            }
+
+            val location = LocationRepository.getInstance(context).ensureInitialized()
+            val db = JarkaYapuDatabase.getInstance(context)
+            val weatherRepo = WeatherRepository(
+                weatherCacheDao = db.weatherCacheDao(),
+                openMeteoService = openMeteoService
+            )
+
+            val forecast = try {
+                openMeteoService.fetchForecast(location)
+            } catch (_: Exception) {
+                weatherRepo.getCachedForecastSnapshot(location)
+            } ?: run {
+                ClimateNotificationHelper.recordCheckStatus(
+                    context = context,
+                    status = "Chequeo en ${location.municipalityName}: sin pronóstico Open-Meteo en caché (requiere conexión)."
+                )
+                return Result.retry()
+            }
+
+            val soilSeries = withContext(Dispatchers.IO) {
+                val cellKey = NasaPowerAgroSeries.buildCellPeriodKey(
+                    latitude = location.latitude,
+                    longitude = location.longitude,
+                    periodDays = NasaPowerPeriod.DAYS_30.days
+                )
+                val cachedEntity = db.nasaPowerCacheDao().getByCellPeriodKey(cellKey) ?: return@withContext null
+                runCatching {
+                    OpenMeteoService.moshi.adapter(NasaPowerAgroSeries::class.java)
+                        .fromJson(cachedEntity.seriesJson)
+                }.getOrNull()
+            }
+
+            val assessment = ClimateCriticalAlertEvaluator.evaluate(forecast, soilSeries)
+            if (assessment.isCritical) {
+                ClimateNotificationHelper.showCriticalClimateAlertForLocation(
+                    context = context,
+                    location = location,
+                    assessment = assessment,
+                    ignoreCooldown = ignoreCooldown
+                )
+            } else {
+                ClimateNotificationHelper.recordCheckStatus(
+                    context = context,
+                    status = "Último chequeo Open-Meteo en ${location.municipalityName}: condiciones normales"
+                )
+            }
+
+            return Result.success()
+        }
+
+        @Deprecated(
+            message = "Usar executeActiveLocationMonitoringCheck con LocationRepository y OpenMeteoService."
+        )
         internal suspend fun executeMonitoringCheck(
             context: Context,
             climaService: ClimaBoliviaService,

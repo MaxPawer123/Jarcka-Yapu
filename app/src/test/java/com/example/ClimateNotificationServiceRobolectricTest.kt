@@ -236,4 +236,74 @@ class ClimateNotificationServiceRobolectricTest {
         composeRule.onNodeWithTag("climate_alerts_switch").assertIsDisplayed()
         composeRule.onNodeWithTag("test_climate_notification_button").assertIsDisplayed()
     }
+
+    @Test
+    fun `active location worker posts critical notification using OpenMeteoService`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        Shadows.shadowOf(context).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val prefs = context.getSharedPreferences("jarka_yapu_prefs", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+
+        val activeLoc = com.example.data.repository.LocationRepository.getInstance(context).ensureInitialized()
+        val fakeApi = object : com.example.network.OpenMeteoApi {
+            override suspend fun getForecast(
+                latitude: Double,
+                longitude: Double,
+                timezone: String,
+                forecastDays: Int,
+                temperatureUnit: String,
+                windSpeedUnit: String,
+                precipitationUnit: String,
+                current: String,
+                hourly: String,
+                daily: String
+            ): retrofit2.Response<com.example.network.WeatherResponseDto> {
+                return retrofit2.Response.success(
+                    com.example.network.WeatherResponseDto(
+                        latitude = latitude,
+                        longitude = longitude,
+                        timezone = timezone,
+                        current = com.example.network.CurrentWeatherDto(
+                            time = "2026-03-15T06:00",
+                            temperature2m = 0.8,
+                            relativeHumidity2m = 68,
+                            apparentTemperature = -1.0,
+                            precipitation = 0.0,
+                            rain = 0.0,
+                            weatherCode = 0,
+                            windSpeed10m = 10.0,
+                            windDirection10m = 180,
+                            windGusts10m = 15.0
+                        ),
+                        daily = com.example.network.DailyWeatherDto(
+                            time = listOf("2026-03-15"),
+                            temperature2mMax = listOf(12.5),
+                            temperature2mMin = listOf(-2.5),
+                            precipitationSum = listOf(0.0),
+                            precipitationProbabilityMax = listOf(5),
+                            windSpeed10mMax = listOf(12.0),
+                            windGusts10mMax = listOf(18.0),
+                            et0FaoEvapotranspiration = listOf(3.1),
+                            sunrise = listOf("2026-03-15T06:30"),
+                            sunset = listOf("2026-03-15T18:35"),
+                            weatherCode = listOf(0)
+                        )
+                    )
+                )
+            }
+        }
+
+        val result = ClimateAlertWorker.executeActiveLocationMonitoringCheck(
+            context = context,
+            openMeteoService = com.example.network.OpenMeteoService(api = fakeApi),
+            ignoreCooldown = true
+        )
+        assertEquals(androidx.work.ListenableWorker.Result.success(), result)
+
+        val nm = context.getSystemService(NotificationManager::class.java)
+        val posted = Shadows.shadowOf(nm).allNotifications
+        assertTrue("Debe publicarse notificación crítica para ubicación activa", posted.isNotEmpty())
+        val title = posted.last().extras.getString(android.app.Notification.EXTRA_TITLE).orEmpty()
+        assertTrue("Título debe mencionar municipio activo (${activeLoc.municipalityName}): $title", title.contains(activeLoc.municipalityName))
+    }
 }

@@ -86,13 +86,14 @@ import com.example.ui.components.BrandAvatarBadge
 import com.example.ui.components.BrandCustomizationDialog
 import com.example.ui.components.ConnectivityModeSwitchPill
 import com.example.ui.components.PdfExportDialog
-import com.example.ui.screens.BoliviaFocusSection
-import com.example.ui.screens.ClimaYSueloBoliviaScreen
 import com.example.ui.screens.ClimateScreen
 import com.example.ui.screens.DiagnosisResultScreen
 import com.example.ui.screens.DiagnosisScreen
 import com.example.ui.screens.LocationSelectionScreen
 import com.example.ui.screens.NotebookScreen
+import com.example.ui.screens.SoilConservationScreen
+import com.example.model.SoilUiState
+import com.example.model.WeatherUiState
 import com.example.ui.theme.BlancoPuro
 import com.example.ui.theme.DoradoAltiplano
 import com.example.ui.theme.JarkaYapuTheme
@@ -101,6 +102,7 @@ import com.example.ui.theme.VerdeHojaCultivo
 import com.example.ui.theme.VerdeMentaSuave
 import com.example.viewmodel.JarkaYapuViewModel
 import com.example.viewmodel.LocationViewModel
+import com.example.viewmodel.SoilViewModel
 import com.example.viewmodel.WeatherViewModel
 
 class MainActivity : ComponentActivity() {
@@ -160,6 +162,7 @@ fun JarkaYapuApp(
     viewModel: JarkaYapuViewModel = viewModel(),
     locationViewModel: LocationViewModel = viewModel(),
     weatherViewModel: WeatherViewModel = viewModel(),
+    soilViewModel: SoilViewModel = viewModel(),
     pendingRoute: String? = null,
     pendingProvinceId: String? = null,
     onConsumeNotificationLaunch: () -> Unit = {}
@@ -175,10 +178,14 @@ fun JarkaYapuApp(
     val weatherUiState by weatherViewModel.weatherUiState.collectAsStateWithLifecycle()
     val selectedCropProfile by weatherViewModel.selectedCropProfile.collectAsStateWithLifecycle()
     val crossClimateAlertSummary by weatherViewModel.crossClimateAlertSummary.collectAsStateWithLifecycle()
+    val soilUiState by soilViewModel.soilUiState.collectAsStateWithLifecycle()
+    val selectedSoilPeriod by soilViewModel.selectedPeriod.collectAsStateWithLifecycle()
+    val soilConsultationContext by soilViewModel.consultationContext.collectAsStateWithLifecycle()
 
     val connectivityMode by viewModel.connectivityMode.collectAsStateWithLifecycle()
     LaunchedEffect(connectivityMode) {
         weatherViewModel.syncConnectivityMode(connectivityMode)
+        soilViewModel.syncConnectivityMode(connectivityMode)
     }
 
     val selectedMunicipality by viewModel.selectedMunicipality.collectAsStateWithLifecycle()
@@ -200,8 +207,6 @@ fun JarkaYapuApp(
     val pdfExportState by viewModel.pdfExportState.collectAsStateWithLifecycle()
     val selectedDepartment by viewModel.selectedDepartment.collectAsStateWithLifecycle()
     val selectedProvince by viewModel.selectedProvince.collectAsStateWithLifecycle()
-    val boliviaWeatherState by viewModel.boliviaWeatherState.collectAsStateWithLifecycle()
-    val boliviaSoilState by viewModel.boliviaSoilState.collectAsStateWithLifecycle()
     val climateAlertsEnabled by viewModel.climateAlertsEnabled.collectAsStateWithLifecycle()
     val lastClimateAlertStatus by viewModel.lastClimateAlertStatus.collectAsStateWithLifecycle()
 
@@ -549,44 +554,43 @@ fun JarkaYapuApp(
                                         if (!hasNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                             requestNotificationPermissionAction()
                                         } else {
-                                            viewModel.evaluateOrTestCriticalAlert()
+                                            val currentForecast = when (val ws = weatherUiState) {
+                                                is WeatherUiState.Success -> ws.forecast
+                                                is WeatherUiState.Cached -> ws.forecast
+                                                else -> null
+                                            }
+                                            val currentSoil = when (val ss = soilUiState) {
+                                                is SoilUiState.Success -> ss.series
+                                                is SoilUiState.Cached -> ss.series
+                                                else -> null
+                                            }
+                                            viewModel.evaluateOrTestCriticalAlert(
+                                                activeForecast = currentForecast,
+                                                activeSoil = currentSoil
+                                            )
                                         }
                                     }
                                 )
                             }
 
                             composable(AppModule.SUELOS.route) {
-                                ClimaYSueloBoliviaScreen(
-                                    focusSection = BoliviaFocusSection.SUELOS,
-                                    connectivityMode = connectivityMode,
+                                SoilConservationScreen(
+                                    soilUiState = soilUiState,
+                                    activeLocation = activeLocation,
                                     selectedDepartment = selectedDepartment,
                                     selectedProvince = selectedProvince,
-                                    weatherState = boliviaWeatherState,
-                                    soilState = boliviaSoilState,
-                                    selectedAromaMunicipality = selectedMunicipality,
-                                    climateAlertsEnabled = climateAlertsEnabled,
-                                    hasNotificationPermission = hasNotificationPermission,
-                                    lastAlertStatus = lastClimateAlertStatus,
+                                    selectedPeriod = selectedSoilPeriod,
+                                    consultationContext = soilConsultationContext,
+                                    connectivityMode = connectivityMode,
+                                    openMeteoCrossSummary = crossClimateAlertSummary,
                                     onSelectDepartment = { viewModel.selectBoliviaDepartment(it) },
                                     onSelectProvince = { viewModel.selectBoliviaProvince(it) },
-                                    onSelectAromaMunicipality = { viewModel.selectMunicipality(it) },
-                                    onRefreshTelemetry = { viewModel.refreshBoliviaTelemetry(forceNetwork = true) },
-                                    onUseOfflineFallback = { viewModel.activateOfflineSoilAndWeatherFallback() },
-                                    onToggleClimateAlerts = { enabled ->
-                                        viewModel.setClimateAlertsEnabled(enabled)
-                                        if (enabled && !hasNotificationPermission) {
-                                            requestNotificationPermissionAction()
-                                        }
-                                    },
-                                    onRequestNotificationPermission = requestNotificationPermissionAction,
-                                    onTestClimateAlert = {
-                                        if (!hasNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                            requestNotificationPermissionAction()
-                                        } else {
-                                            viewModel.evaluateOrTestCriticalAlert()
-                                        }
-                                    },
-                                    activeLocation = activeLocation,
+                                    onSelectPeriod = { soilViewModel.selectPeriod(it) },
+                                    onSelectCrop = { soilViewModel.updateCrop(it) },
+                                    onSelectStage = { soilViewModel.updatePhenologicalStage(it) },
+                                    onSelectSlope = { soilViewModel.updateSlopeLevel(it) },
+                                    onObservationChange = { soilViewModel.updateFarmerObservation(it) },
+                                    onRefreshSoil = { soilViewModel.refreshSoilSeries() },
                                     onChangeLocation = openLocationSelector
                                 )
                             }

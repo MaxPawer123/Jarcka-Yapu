@@ -347,8 +347,37 @@ fun ClimateScreen(
             }
         }
 
-        // Contenido por estado explícito WeatherUiState
-        when (weatherUiState) {
+        // Contenido por estado explícito WeatherUiState (verificando correspondencia exacta con activeLocation)
+        val expectedLocationKey = AgriculturalWeatherForecast.buildLocationKey(activeLocation)
+        val expectedLocationLabel = activeLocation.hierarchyLine()
+        fun matchesLocationLabelOrKey(stateKey: String, stateLabel: String, allowBlank: Boolean): Boolean {
+            if (stateKey.isNotBlank()) return stateKey == expectedLocationKey
+            if (allowBlank && stateLabel.isBlank()) return true
+            return stateLabel == expectedLocationLabel ||
+                stateLabel == activeLocation.shortLabel() ||
+                stateLabel == activeLocation.municipalityName
+        }
+        val effectiveWeatherState = when (weatherUiState) {
+            is WeatherUiState.Success ->
+                if (weatherUiState.forecast.locationKey == expectedLocationKey) weatherUiState else WeatherUiState.Loading
+            is WeatherUiState.Cached ->
+                if (weatherUiState.forecast.locationKey == expectedLocationKey) weatherUiState else WeatherUiState.Loading
+            is WeatherUiState.Empty ->
+                if (matchesLocationLabelOrKey(weatherUiState.locationKey, weatherUiState.locationLabel, allowBlank = false)) {
+                    weatherUiState
+                } else {
+                    WeatherUiState.Loading
+                }
+            is WeatherUiState.Error ->
+                if (matchesLocationLabelOrKey(weatherUiState.locationKey, weatherUiState.locationLabel, allowBlank = true)) {
+                    weatherUiState
+                } else {
+                    WeatherUiState.Loading
+                }
+            is WeatherUiState.Loading -> weatherUiState
+        }
+
+        when (effectiveWeatherState) {
             is WeatherUiState.Loading -> {
                 item {
                     WeatherLoadingCard(location = activeLocation)
@@ -358,8 +387,8 @@ fun ClimateScreen(
             is WeatherUiState.Empty -> {
                 item {
                     WeatherEmptyCard(
-                        locationLabel = weatherUiState.locationLabel,
-                        message = weatherUiState.message,
+                        locationLabel = effectiveWeatherState.locationLabel,
+                        message = effectiveWeatherState.message,
                         onRetry = onRefreshWeather
                     )
                 }
@@ -368,8 +397,8 @@ fun ClimateScreen(
             is WeatherUiState.Error -> {
                 item {
                     WeatherErrorCard(
-                        locationLabel = weatherUiState.locationLabel.ifBlank { activeLocation.hierarchyLine() },
-                        message = weatherUiState.message,
+                        locationLabel = effectiveWeatherState.locationLabel.ifBlank { activeLocation.hierarchyLine() },
+                        message = effectiveWeatherState.message,
                         onRetry = onRefreshWeather
                     )
                 }
@@ -378,20 +407,20 @@ fun ClimateScreen(
             is WeatherUiState.Cached -> {
                 item {
                     WeatherCacheStatusBanner(
-                        cacheAgeMinutes = weatherUiState.cacheAgeMinutes,
-                        isExpired = weatherUiState.isExpired,
-                        isRefreshing = weatherUiState.isRefreshing,
-                        refreshErrorMessage = weatherUiState.refreshErrorMessage,
-                        fetchedAtLabel = timeFormatter.format(Date(weatherUiState.forecast.fetchedAtMillis)),
+                        cacheAgeMinutes = effectiveWeatherState.cacheAgeMinutes,
+                        isExpired = effectiveWeatherState.isExpired,
+                        isRefreshing = effectiveWeatherState.isRefreshing,
+                        refreshErrorMessage = effectiveWeatherState.refreshErrorMessage,
+                        fetchedAtLabel = timeFormatter.format(Date(effectiveWeatherState.forecast.fetchedAtMillis)),
                         onRetry = onRefreshWeather
                     )
                 }
                 item {
                     CurrentWeatherOverviewCard(
-                        forecast = weatherUiState.forecast,
+                        forecast = effectiveWeatherState.forecast,
                         activeLocation = activeLocation,
-                        sourceLabel = "Caché local Room (origen: ${weatherUiState.forecast.sourceName})",
-                        updatedLabel = timeFormatter.format(Date(weatherUiState.forecast.fetchedAtMillis))
+                        sourceLabel = "Caché local Room (origen: ${effectiveWeatherState.forecast.sourceName})",
+                        updatedLabel = timeFormatter.format(Date(effectiveWeatherState.forecast.fetchedAtMillis))
                     )
                 }
                 item {
@@ -401,24 +430,24 @@ fun ClimateScreen(
                     )
                 }
                 item {
-                    AgroAlertsSectionHeader(alertCount = weatherUiState.alerts.size)
+                    AgroAlertsSectionHeader(alertCount = effectiveWeatherState.alerts.size)
                 }
-                items(weatherUiState.alerts, key = { it.id }) { alert ->
+                items(effectiveWeatherState.alerts, key = { it.id }) { alert ->
                     AgroClimateAlertCard(alert = alert)
                 }
-                if (weatherUiState.forecast.hourlyForecast.isNotEmpty()) {
+                if (effectiveWeatherState.forecast.hourlyForecast.isNotEmpty()) {
                     item {
-                        HourlyForecastStripCard(hourlyPoints = weatherUiState.forecast.hourlyForecast.take(24))
+                        HourlyForecastStripCard(hourlyPoints = effectiveWeatherState.forecast.hourlyForecast.take(24))
                     }
                 }
-                if (weatherUiState.forecast.dailyForecast.isNotEmpty()) {
+                if (effectiveWeatherState.forecast.dailyForecast.isNotEmpty()) {
                     item {
-                        DailySevenDayForecastCard(dailyPoints = weatherUiState.forecast.dailyForecast)
+                        DailySevenDayForecastCard(dailyPoints = effectiveWeatherState.forecast.dailyForecast)
                     }
                     item {
                         WeatherForecastChartsSection(
-                            hourlyForecast = weatherUiState.forecast.hourlyForecast,
-                            dailyForecast = weatherUiState.forecast.dailyForecast
+                            hourlyForecast = effectiveWeatherState.forecast.hourlyForecast,
+                            dailyForecast = effectiveWeatherState.forecast.dailyForecast
                         )
                     }
                 }
@@ -427,10 +456,10 @@ fun ClimateScreen(
             is WeatherUiState.Success -> {
                 item {
                     CurrentWeatherOverviewCard(
-                        forecast = weatherUiState.forecast,
+                        forecast = effectiveWeatherState.forecast,
                         activeLocation = activeLocation,
-                        sourceLabel = "En vivo · ${weatherUiState.forecast.sourceName}",
-                        updatedLabel = timeFormatter.format(Date(weatherUiState.forecast.fetchedAtMillis)),
+                        sourceLabel = "En vivo · ${effectiveWeatherState.forecast.sourceName}",
+                        updatedLabel = timeFormatter.format(Date(effectiveWeatherState.forecast.fetchedAtMillis)),
                         isLiveBadge = true
                     )
                 }
@@ -441,24 +470,24 @@ fun ClimateScreen(
                     )
                 }
                 item {
-                    AgroAlertsSectionHeader(alertCount = weatherUiState.alerts.size)
+                    AgroAlertsSectionHeader(alertCount = effectiveWeatherState.alerts.size)
                 }
-                items(weatherUiState.alerts, key = { it.id }) { alert ->
+                items(effectiveWeatherState.alerts, key = { it.id }) { alert ->
                     AgroClimateAlertCard(alert = alert)
                 }
-                if (weatherUiState.forecast.hourlyForecast.isNotEmpty()) {
+                if (effectiveWeatherState.forecast.hourlyForecast.isNotEmpty()) {
                     item {
-                        HourlyForecastStripCard(hourlyPoints = weatherUiState.forecast.hourlyForecast.take(24))
+                        HourlyForecastStripCard(hourlyPoints = effectiveWeatherState.forecast.hourlyForecast.take(24))
                     }
                 }
-                if (weatherUiState.forecast.dailyForecast.isNotEmpty()) {
+                if (effectiveWeatherState.forecast.dailyForecast.isNotEmpty()) {
                     item {
-                        DailySevenDayForecastCard(dailyPoints = weatherUiState.forecast.dailyForecast)
+                        DailySevenDayForecastCard(dailyPoints = effectiveWeatherState.forecast.dailyForecast)
                     }
                     item {
                         WeatherForecastChartsSection(
-                            hourlyForecast = weatherUiState.forecast.hourlyForecast,
-                            dailyForecast = weatherUiState.forecast.dailyForecast
+                            hourlyForecast = effectiveWeatherState.forecast.hourlyForecast,
+                            dailyForecast = effectiveWeatherState.forecast.dailyForecast
                         )
                     }
                 }

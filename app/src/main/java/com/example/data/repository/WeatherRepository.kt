@@ -88,7 +88,8 @@ class WeatherRepository(
                 emit(
                     WeatherUiState.Empty(
                         locationLabel = locationLabel,
-                        message = "Sin pronóstico guardado en caché local para $locationLabel. Conéctate a internet para consultar Open-Meteo sin inventar datos."
+                        message = "Sin pronóstico guardado en caché local para $locationLabel. Conéctate a internet para consultar Open-Meteo sin inventar datos.",
+                        locationKey = locationKey
                     )
                 )
                 return@flow
@@ -130,7 +131,8 @@ class WeatherRepository(
                     WeatherUiState.Error(
                         message = errorMsg,
                         canRetry = true,
-                        locationLabel = locationLabel
+                        locationLabel = locationLabel,
+                        locationKey = locationKey
                     )
                 )
             }
@@ -164,7 +166,9 @@ class WeatherRepository(
         locationKey: String,
         location: AgriculturalLocation
     ): AgriculturalWeatherForecast? = withContext(Dispatchers.IO) {
-        val entity = weatherCacheDao.getByLocationKey(locationKey) ?: return@withContext null
+        val entity = weatherCacheDao.getByLocationKey(locationKey)
+        println("DEBUG_WEATHER_REPO readCachedForecast key=$locationKey entityFound=${entity != null}")
+        if (entity == null) return@withContext null
         runCatching {
             forecastAdapter.fromJson(entity.forecastJson)?.copy(
                 departmentName = location.departmentName,
@@ -174,6 +178,8 @@ class WeatherRepository(
                 parcelaName = location.parcelaName,
                 sourceName = WeatherDataSource.ROOM_CACHE.displayName
             )
+        }.onFailure {
+            println("DEBUG_WEATHER_REPO parse failed: $it")
         }.getOrNull()
     }
 

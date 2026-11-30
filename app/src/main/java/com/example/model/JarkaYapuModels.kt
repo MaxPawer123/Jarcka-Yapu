@@ -398,6 +398,9 @@ data class ConservationPractice(
     val implementationSteps: List<String>
 )
 
+@Deprecated(
+    message = "Modelo estático histórico de Aroma; usar NasaPowerAgroSeries para datos reales de NASA POWER."
+)
 data class NasaSoilProfile(
     val municipality: Municipality,
     val ndviValue: Float,

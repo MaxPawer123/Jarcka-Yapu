@@ -488,7 +488,11 @@ class LocationHierarchyRobolectricTest {
 
         // Open with MIGRATION_6_7 and MIGRATION_7_8 (NO fallbackToDestructiveMigration!)
         val migratedDb = Room.databaseBuilder(context, JarkaYapuDatabase::class.java, dbName)
-            .addMigrations(JarkaYapuDatabase.MIGRATION_6_7, JarkaYapuDatabase.MIGRATION_7_8)
+            .addMigrations(
+                JarkaYapuDatabase.MIGRATION_6_7,
+                JarkaYapuDatabase.MIGRATION_7_8,
+                JarkaYapuDatabase.MIGRATION_8_9
+            )
             .allowMainThreadQueries()
             .build()
 

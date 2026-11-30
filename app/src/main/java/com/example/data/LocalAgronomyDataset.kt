@@ -498,6 +498,9 @@ object LocalAgronomyDataset {
         )
     )
 
+    @Deprecated(
+        message = "Datos estáticos de referencia histórica para Aroma; usar NasaPowerService y NasaPowerRepository para series satelitales reales en producción."
+    )
     val nasaSoilProfiles: Map<Municipality, NasaSoilProfile> = mapOf(
         Municipality.SICA_SICA to NasaSoilProfile(
             municipality = Municipality.SICA_SICA,

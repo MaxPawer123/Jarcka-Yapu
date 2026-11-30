@@ -163,12 +163,14 @@ sealed interface WeatherUiState {
 
     data class Empty(
         val locationLabel: String,
-        val message: String
+        val message: String,
+        val locationKey: String = ""
     ) : WeatherUiState
 
     data class Error(
         val message: String,
         val canRetry: Boolean = true,
-        val locationLabel: String = ""
+        val locationLabel: String = "",
+        val locationKey: String = ""
     ) : WeatherUiState
 }

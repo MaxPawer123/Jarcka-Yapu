@@ -16,6 +16,7 @@ import com.example.data.local.JarkaYapuDatabase
 import com.example.data.repository.JarkaYapuRepository
 import com.example.data.repository.LocationRepository
 import com.example.model.AgriculturalLocation
+import com.example.model.AgriculturalWeatherForecast
 import com.example.model.BoliviaTelemetryUiState
 import com.example.model.ConnectivityMode
 import com.example.model.CostEntryEntity
@@ -24,6 +25,7 @@ import com.example.model.Diagnosis
 import com.example.model.DiagnosisResult
 import com.example.model.Municipality
 import com.example.model.MunicipalityClimate
+import com.example.model.NasaPowerAgroSeries
 import com.example.model.NasaSoilProfile
 import com.example.model.PdfExportState
 import com.example.model.ProblemCategory
@@ -192,15 +194,11 @@ class JarkaYapuViewModel(application: Application) : AndroidViewModel(applicatio
         ClimateNotificationHelper.ensureNotificationChannel(application)
         ClimateAlertScheduler.syncSchedule(application)
         viewModelScope.launch {
-            repository.warmUpTelemetryCache()
-        }
-        viewModelScope.launch {
             locationRepository.ensureInitialized()
             locationRepository.activeLocation.collect { loc ->
                 applyActiveLocation(loc)
             }
         }
-        refreshBoliviaTelemetry(forceNetwork = false)
     }
 
     private fun applyActiveLocation(loc: AgriculturalLocation) {
@@ -242,23 +240,12 @@ class JarkaYapuViewModel(application: Application) : AndroidViewModel(applicatio
             repository.saveMunicipality(legacy)
         }
 
-        val currentProv = _selectedProvince.value
-        val coordsChanged = abs(currentProv.latitud - resolvedProv.latitud) > 0.0005 ||
-            abs(currentProv.longitud - resolvedProv.longitud) > 0.0005 ||
-            currentProv.id != resolvedProv.id ||
-            _selectedDepartment.value.id != dep.id
-
         _selectedDepartment.value = dep
         _selectedProvince.value = resolvedProv
         repository.saveBoliviaLocation(dep.id, resolvedProv.id)
 
         val locationKey = "${loc.departmentId}|${loc.provinceId}|${loc.latitude}|${loc.longitude}"
-        if (lastSyncedLocationKey != null && (coordsChanged || lastSyncedLocationKey != locationKey)) {
-            lastSyncedLocationKey = locationKey
-            refreshBoliviaTelemetry(forceNetwork = false)
-        } else if (lastSyncedLocationKey == null) {
-            lastSyncedLocationKey = locationKey
-        }
+        lastSyncedLocationKey = locationKey
     }
 
     fun toggleConnectivityMode() {
@@ -278,7 +265,6 @@ class JarkaYapuViewModel(application: Application) : AndroidViewModel(applicatio
         } else {
             _snackbarMessage.value = "Modo Nube Online activo: Escáner IA, Open-Meteo y NASA POWER habilitados."
         }
-        refreshBoliviaTelemetry(forceNetwork = false)
     }
 
     fun selectBoliviaDepartment(departmentId: String) {
@@ -293,7 +279,6 @@ class JarkaYapuViewModel(application: Application) : AndroidViewModel(applicatio
         _selectedProvince.value = defaultProv
         repository.saveBoliviaLocation(dep.id, defaultProv.id)
         lastSyncedLocationKey = "${dep.id}|${defaultProv.id}|${defaultProv.latitud}|${defaultProv.longitud}"
-        refreshBoliviaTelemetry(forceNetwork = false)
         viewModelScope.launch {
             locationRepository.syncFromDepartmentProvince(dep.id, defaultProv.id)
         }
@@ -308,7 +293,6 @@ class JarkaYapuViewModel(application: Application) : AndroidViewModel(applicatio
         _selectedProvince.value = prov
         repository.saveBoliviaLocation(_selectedDepartment.value.id, prov.id)
         lastSyncedLocationKey = "${_selectedDepartment.value.id}|${prov.id}|${prov.latitud}|${prov.longitud}"
-        refreshBoliviaTelemetry(forceNetwork = false)
         viewModelScope.launch {
             locationRepository.syncFromDepartmentProvince(_selectedDepartment.value.id, prov.id)
         }
@@ -442,22 +426,24 @@ class JarkaYapuViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun evaluateOrTestCriticalAlert() {
+    fun evaluateOrTestCriticalAlert(
+        activeForecast: AgriculturalWeatherForecast? = null,
+        activeSoil: NasaPowerAgroSeries? = null
+    ) {
         val app = getApplication<Application>()
-        val dep = _selectedDepartment.value
-        val prov = _selectedProvince.value
-        val currentWeather = (_boliviaWeatherState.value as? BoliviaTelemetryUiState.Success)?.data
-            ?: climaBoliviaService.buildOfflineFallbackReport(dep, prov)
-        val currentSoil = (_boliviaSoilState.value as? BoliviaTelemetryUiState.Success)?.data
+        val loc = activeLocation.value
 
-        val liveAssessment = ClimateCriticalAlertEvaluator.evaluate(currentWeather, currentSoil)
+        val liveAssessment = activeForecast?.let {
+            ClimateCriticalAlertEvaluator.evaluate(it, activeSoil)
+        }
         val assessment = ClimateCriticalAlertEvaluator.buildSimulationPreviewAssessment(
-            weather = currentWeather,
-            soil = currentSoil
+            location = loc,
+            forecast = activeForecast,
+            soil = activeSoil
         )
-        val dispatched = ClimateNotificationHelper.showCriticalClimateAlert(
+        val dispatched = ClimateNotificationHelper.showCriticalClimateAlertForLocation(
             context = app,
-            weather = currentWeather,
+            location = loc,
             assessment = assessment,
             ignoreCooldown = true
         )
@@ -468,10 +454,10 @@ class JarkaYapuViewModel(application: Application) : AndroidViewModel(applicatio
         _snackbarMessage.value = when {
             !dispatched ->
                 "Activa el permiso de notificaciones en tu teléfono para recibir alertas."
-            liveAssessment.isCritical ->
+            liveAssessment?.isCritical == true ->
                 "Alerta crítica detectada y notificada: ${assessment.title}"
             else ->
-                "Notificación de prueba enviada. El servicio sigue vigilando ${prov.nombre}."
+                "Notificación de prueba enviada. El servicio sigue vigilando ${loc.municipalityName}."
         }
     }
 
@@ -743,11 +729,8 @@ class JarkaYapuViewModel(application: Application) : AndroidViewModel(applicatio
         if (localAromaClimate != null) {
             return "${localAromaClimate.activeCrossAlertForSpray} ${result.defaultCrossClimateAlert}".trim()
         }
-        val weatherReport = (_boliviaWeatherState.value as? BoliviaTelemetryUiState.Success)?.data
-        val liveHeadline = weatherReport?.let {
-            "${it.provinceName} (${location.municipalityName}): ${it.summaryHeadline}"
-        } ?: "Pronóstico ${location.municipalityName} (${location.departmentName}): verifica heladas, lluvia y viento antes de aplicar."
-        return "$liveHeadline ${result.defaultCrossClimateAlert}".trim()
+        val baseNote = "Sin pronóstico Open-Meteo en caché para ${location.municipalityName} (${location.departmentName}): verifica heladas, lluvia y viento antes de aplicar."
+        return "$baseNote ${result.defaultCrossClimateAlert}".trim()
     }
 
     fun deleteSavedDiagnosis(id: Long) {

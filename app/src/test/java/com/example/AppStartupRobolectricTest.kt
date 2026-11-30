@@ -5,28 +5,53 @@ import android.database.sqlite.SQLiteDatabase
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.printToString
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.BoliviaLocations
 import com.example.data.LocalAgronomyDataset
 import com.example.data.PisoEcologico
 import com.example.data.local.JarkaYapuDatabase
+import com.example.data.local.NasaPowerCacheEntity
+import com.example.data.local.WeatherCacheEntity
+import com.example.data.repository.LocationRepository
+import com.example.model.AgriculturalWeatherForecast
 import com.example.model.CostEntryEntity
 import com.example.model.Diagnosis
 import com.example.model.Municipality
+import com.example.model.NasaPowerAgroSeries
+import com.example.model.NasaPowerPeriod
 import com.example.model.ProblemCategory
 import com.example.model.SavedDiagnosisEntity
 import com.example.model.SoilReport
 import com.example.model.UrgencyLevel
 import com.example.model.WeatherReport
 import com.example.network.ClimaBoliviaService
+import com.example.network.CurrentWeatherDto
+import com.example.network.DailyWeatherDto
+import com.example.network.HourlyWeatherDto
+import com.example.network.NasaPowerHeaderDto
+import com.example.network.NasaPowerParameterMetaDto
+import com.example.network.NasaPowerPropertiesDto
+import com.example.network.NasaPowerResponseDto
+import com.example.network.NasaPowerService
 import com.example.network.NasaSueloService
+import com.example.network.OpenMeteoService
+import com.example.network.WeatherResponseDto
 import com.example.pdf.DiagnosisPdfReportGenerator
 import com.example.ui.screens.toDiagnosisModel
 import kotlinx.coroutines.flow.first
@@ -41,6 +66,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import java.util.Locale
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -48,6 +74,30 @@ class AppStartupRobolectricTest {
 
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
+
+    private fun waitAndScrollToTag(listTag: String, targetTag: String, timeoutMillis: Long = 5_000) {
+        val deadline = System.currentTimeMillis() + timeoutMillis
+        var lastError: Throwable? = null
+        while (System.currentTimeMillis() < deadline) {
+            composeRule.waitForIdle()
+            val found = runCatching {
+                composeRule.onNodeWithTag(listTag).performScrollToNode(hasTestTag(targetTag))
+                true
+            }.onFailure { lastError = it }.getOrDefault(false)
+            if (found) {
+                composeRule.waitForIdle()
+                return
+            }
+            Thread.sleep(40)
+        }
+        val tree = runCatching {
+            composeRule.onNodeWithTag(listTag).printToString(maxDepth = Int.MAX_VALUE)
+        }.getOrElse { it.toString() }
+        throw AssertionError(
+            "Timeout waiting for tag '$targetTag' inside '$listTag'. Tree:\n$tree",
+            lastError
+        )
+    }
 
     @Test
     fun `app launches and navigates all modules without crashing`() {
@@ -126,17 +176,24 @@ class AppStartupRobolectricTest {
         dbFile.parentFile?.mkdirs()
         if (dbFile.exists()) dbFile.delete()
 
-        // Create a legacy v2 SQLite database with an older schema
+        // Create a legacy v2 SQLite database with an older schema and a pre-existing user record
         SQLiteDatabase.openOrCreateDatabase(dbFile, null).use { legacy ->
             legacy.execSQL("CREATE TABLE IF NOT EXISTS saved_diagnoses (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, commonName TEXT NOT NULL)")
+            legacy.execSQL("INSERT INTO saved_diagnoses (id, commonName) VALUES (101, 'Polilla heredada v2')")
             legacy.version = 2
         }
 
         val db = Room.databaseBuilder(context, JarkaYapuDatabase::class.java, dbName)
-            .fallbackToDestructiveMigration(dropAllTables = true)
+            .addMigrations(*JarkaYapuDatabase.ALL_MIGRATIONS)
             .allowMainThreadQueries()
             .build()
         try {
+            val migratedRecords = db.savedDiagnosisDao().observeAll().first()
+            assertTrue(
+                "La migración explícita debe conservar los registros anteriores de Room",
+                migratedRecords.any { it.id == 101L && it.commonName == "Polilla heredada v2" }
+            )
+
             val savedId = db.savedDiagnosisDao().insert(
                 SavedDiagnosisEntity(
                     diagnosisCode = "test",
@@ -167,7 +224,7 @@ class AppStartupRobolectricTest {
                 )
             )
             assertTrue(savedId > 0)
-            assertTrue(db.savedDiagnosisDao().observeAll().first().isNotEmpty())
+            assertEquals(2, db.savedDiagnosisDao().observeAll().first().size)
 
             val costId = db.costEntryDao().insert(
                 CostEntryEntity(
@@ -429,5 +486,264 @@ class AppStartupRobolectricTest {
         assertEquals(UrgencyLevel.ALTO, soil.riskLevel)
         assertTrue(soil.conservationPlanSteps.any { it.contains("Thola", ignoreCase = true) })
         assertFalse(soil.isOfflineFallback)
+    }
+
+    @Test
+    fun `end to end location selection weather soil diagnosis save to parcela and pdf export`() {
+        composeRule.waitForIdle()
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = JarkaYapuDatabase.getInstance(context)
+
+        // 1. Seleccionar ubicación territorial nacional (Cochabamba) y parcela propia
+        composeRule.onNodeWithTag("topbar_location_button").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("loc_department_selector"))
+        composeRule.onNodeWithTag("loc_department_selector").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("loc_dept_option_cochabamba").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("parcela_name_input"))
+        composeRule.onNodeWithTag("parcela_name_input").performTextReplacement("Parcela Cochabamba QA")
+        composeRule.waitForIdle()
+
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("save_location_button"))
+        composeRule.onNodeWithTag("save_location_button").performClick()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("nav_diagnostico").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.waitForIdle()
+
+        // Confirmar que existe una única ubicación agrícola activa y coincide en Open-Meteo / NASA POWER
+        val activeLoc = runBlocking {
+            LocationRepository.getInstance(context).ensureInitialized()
+        }
+        assertEquals("cochabamba", activeLoc.departmentId)
+        assertEquals("Parcela Cochabamba QA", activeLoc.parcelaName)
+
+        // Poblar caché real en Room usando los DTO de Open-Meteo y NASA POWER para esas mismas coordenadas
+        val now = System.currentTimeMillis()
+        val weatherForecast = OpenMeteoService().mapDtoToDomain(
+            dto = WeatherResponseDto(
+                latitude = activeLoc.latitude,
+                longitude = activeLoc.longitude,
+                timezone = "America/La_Paz",
+                current = CurrentWeatherDto(
+                    time = "2026-03-15T10:00",
+                    temperature2m = 18.4,
+                    relativeHumidity2m = 62,
+                    apparentTemperature = 18.0,
+                    precipitation = 0.0,
+                    rain = 0.0,
+                    weatherCode = 1,
+                    windSpeed10m = 11.0,
+                    windDirection10m = 90,
+                    windGusts10m = 18.0
+                ),
+                hourly = HourlyWeatherDto(
+                    time = listOf("2026-03-15T10:00", "2026-03-15T11:00"),
+                    temperature2m = listOf(18.4, 19.6),
+                    relativeHumidity2m = listOf(62, 58),
+                    precipitationProbability = listOf(10, 15),
+                    precipitation = listOf(0.0, 0.0),
+                    windSpeed10m = listOf(11.0, 12.0),
+                    windGusts10m = listOf(18.0, 19.0)
+                ),
+                daily = DailyWeatherDto(
+                    time = listOf("2026-03-15", "2026-03-16"),
+                    temperature2mMax = listOf(22.5, 23.0),
+                    temperature2mMin = listOf(8.2, 7.8),
+                    precipitationSum = listOf(1.2, 0.4),
+                    precipitationProbabilityMax = listOf(25, 20),
+                    windSpeed10mMax = listOf(16.0, 15.0),
+                    windGusts10mMax = listOf(24.0, 22.0),
+                    et0FaoEvapotranspiration = listOf(4.1, 4.3),
+                    sunrise = listOf("2026-03-15T06:22", "2026-03-16T06:22"),
+                    sunset = listOf("2026-03-15T18:34", "2026-03-16T18:33"),
+                    weatherCode = listOf(1, 2)
+                )
+            ),
+            location = activeLoc,
+            fetchedAtMillis = now
+        )
+        val soilSeries = NasaPowerService().mapDtoToDomain(
+            dto = NasaPowerResponseDto(
+                parameters = mapOf(
+                    "ALLSKY_SFC_SW_DWN" to NasaPowerParameterMetaDto(units = "MJ/m^2/day")
+                ),
+                header = NasaPowerHeaderDto(fillValue = -999.0, start = "20260213", end = "20260314"),
+                properties = NasaPowerPropertiesDto(
+                    parameter = mapOf(
+                        "GWETTOP" to mapOf("20260313" to 0.42, "20260314" to 0.44),
+                        "GWETROOT" to mapOf("20260313" to 0.51, "20260314" to 0.52),
+                        "TS" to mapOf("20260313" to 19.1, "20260314" to 19.8),
+                        "ALLSKY_SFC_SW_DWN" to mapOf("20260313" to 20.5, "20260314" to 21.2),
+                        "PRECTOTCORR" to mapOf("20260313" to 2.1, "20260314" to 0.6),
+                        "T2M" to mapOf("20260313" to 16.5, "20260314" to 17.2),
+                        "RH2M" to mapOf("20260313" to 64.0, "20260314" to 61.0)
+                    )
+                )
+            ),
+            location = activeLoc,
+            period = NasaPowerPeriod.DAYS_30,
+            fetchedAtMillis = now
+        )
+        val moshi = OpenMeteoService.moshi
+        runBlocking {
+            db.weatherCacheDao().upsert(
+                WeatherCacheEntity(
+                    locationKey = weatherForecast.locationKey,
+                    locationId = weatherForecast.locationId,
+                    departmentName = weatherForecast.departmentName,
+                    provinceName = weatherForecast.provinceName,
+                    municipalityName = weatherForecast.municipalityName,
+                    communityName = weatherForecast.communityName,
+                    parcelaName = weatherForecast.parcelaName,
+                    latitude = weatherForecast.queriedLatitude,
+                    longitude = weatherForecast.queriedLongitude,
+                    fetchedAtMillis = weatherForecast.fetchedAtMillis,
+                    validUntilMillis = weatherForecast.validUntilMillis,
+                    sourceName = weatherForecast.sourceName,
+                    timezone = weatherForecast.timezone,
+                    currentTempC = weatherForecast.current.temperatureC,
+                    apparentTempC = weatherForecast.current.apparentTemperatureC,
+                    humidityPct = weatherForecast.current.relativeHumidityPct,
+                    precipitationMm = weatherForecast.current.precipitationMm,
+                    windSpeedKmh = weatherForecast.current.windSpeedKmh,
+                    windGustsKmh = weatherForecast.current.windGustsKmh,
+                    forecastJson = moshi.adapter(AgriculturalWeatherForecast::class.java).toJson(weatherForecast)
+                )
+            )
+            db.nasaPowerCacheDao().upsert(
+                NasaPowerCacheEntity(
+                    cellPeriodKey = soilSeries.cellPeriodKey,
+                    locationId = soilSeries.locationId,
+                    departmentName = soilSeries.departmentName,
+                    provinceName = soilSeries.provinceName,
+                    municipalityName = soilSeries.municipalityName,
+                    communityName = soilSeries.communityName,
+                    parcelaName = soilSeries.parcelaName,
+                    latitude = soilSeries.queriedLatitude,
+                    longitude = soilSeries.queriedLongitude,
+                    periodDays = soilSeries.periodDays,
+                    fetchedAtMillis = soilSeries.fetchedAtMillis,
+                    latestObservationDateIso = soilSeries.latestObservationDateIso,
+                    seriesJson = moshi.adapter(NasaPowerAgroSeries::class.java).toJson(soilSeries)
+                )
+            )
+        }
+
+        // 2. Consultar Clima (Open-Meteo en caché) con coordenadas de la ubicación activa
+        composeRule.onNodeWithTag("nav_clima").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("climate_screen_list").performScrollToNode(hasTestTag("refresh_open_meteo_button"))
+        composeRule.onNodeWithTag("refresh_open_meteo_button").performClick()
+        waitAndScrollToTag("climate_screen_list", "weather_live_card")
+        val weatherCoords = String.format(Locale.US, "%.4f", activeLoc.latitude)
+        assertTrue(
+            composeRule.onAllNodes(
+                hasAnyAncestor(hasTestTag("weather_live_card")) and hasText(weatherCoords, substring = true)
+            ).fetchSemanticsNodes().isNotEmpty()
+        )
+
+        // 3. Consultar Suelo (NASA POWER 30d) con las mismas coordenadas y comprobar cero datos obsoletos al cambiar período
+        composeRule.onNodeWithTag("nav_suelos").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("soil_screen_list").performScrollToNode(hasTestTag("refresh_nasa_power_button"))
+        composeRule.onNodeWithTag("refresh_nasa_power_button").performClick()
+        waitAndScrollToTag("soil_screen_list", "nasa_telemetry_card")
+        assertTrue(
+            composeRule.onAllNodes(
+                hasAnyAncestor(hasTestTag("nasa_telemetry_card")) and hasText(activeLoc.municipalityName, substring = true)
+            ).fetchSemanticsNodes().isNotEmpty()
+        )
+        composeRule.onNodeWithTag("soil_screen_list").performScrollToNode(hasTestTag("period_chip_7"))
+        composeRule.onNodeWithTag("period_chip_7").performClick()
+        waitAndScrollToTag("soil_screen_list", "nasa_empty_card")
+        assertTrue(composeRule.onAllNodesWithTag("nasa_telemetry_card").fetchSemanticsNodes().isEmpty())
+
+        // Verificar que cambiar departamento en Clima a Santa Cruz limpia inmediatamente los datos de Cochabamba
+        composeRule.onNodeWithTag("nav_clima").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("climate_screen_list").performScrollToNode(hasTestTag("department_selector"))
+        composeRule.onNodeWithTag("department_selector").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("dept_option_santa_cruz").performScrollTo().performClick()
+        waitAndScrollToTag("climate_screen_list", "weather_empty_card")
+        assertTrue(composeRule.onAllNodesWithTag("weather_live_card").fetchSemanticsNodes().isEmpty())
+
+        // 4. Realizar diagnóstico -> Guardar en Mi Parcela -> Generar PDF -> Verificar en Cuaderno
+        composeRule.onNodeWithTag("nav_diagnostico").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("tab_local_offline").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("diagnosis_card_quinua_kcona_kcona"))
+        composeRule.onNodeWithTag("diagnosis_card_quinua_kcona_kcona").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("save_to_parcela_button"))
+        composeRule.onNodeWithTag("save_to_parcela_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Guardar").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("generate_pdf_report_button"))
+        composeRule.onNodeWithTag("generate_pdf_report_button").performClick()
+        composeRule.waitUntil(timeoutMillis = 8_000) {
+            composeRule.onAllNodesWithTag("pdf_save_button").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("pdf_save_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("pdf_close_button").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("back_from_diagnosis_button"))
+        composeRule.onNodeWithTag("back_from_diagnosis_button").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("nav_cuaderno").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("tab_notebook_parcels").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("Polilla de la quinua", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(
+            composeRule.onAllNodesWithText("Polilla de la quinua", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        )
+    }
+
+    @Test
+    fun `offline mode operates without network and prevents simulated weather or soil data`() {
+        composeRule.waitForIdle()
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = JarkaYapuDatabase.getInstance(context)
+        runBlocking {
+            db.weatherCacheDao().deleteOlderThan(Long.MAX_VALUE)
+            db.nasaPowerCacheDao().clearAll()
+        }
+
+        // Modo Campo Offline activo por defecto: el escáner IA solicita activar modo online
+        composeRule.onNodeWithTag("tab_ai_online").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("enable_online_mode_button").assertIsDisplayed()
+
+        // En Clima sin caché Room debe mostrarse estado vacío honesto (nunca datos simulados)
+        composeRule.onNodeWithTag("nav_clima").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("climate_screen_list").performScrollToNode(hasTestTag("refresh_open_meteo_button"))
+        composeRule.onNodeWithTag("refresh_open_meteo_button").performClick()
+        waitAndScrollToTag("climate_screen_list", "weather_empty_card")
+        assertTrue(composeRule.onAllNodesWithTag("weather_live_card").fetchSemanticsNodes().isEmpty())
+
+        // En Suelos sin caché Room debe mostrarse estado vacío honesto (nunca datos estáticos de Aroma)
+        composeRule.onNodeWithTag("nav_suelos").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("soil_screen_list").performScrollToNode(hasTestTag("refresh_nasa_power_button"))
+        composeRule.onNodeWithTag("refresh_nasa_power_button").performClick()
+        waitAndScrollToTag("soil_screen_list", "nasa_empty_card")
+        assertTrue(composeRule.onAllNodesWithTag("nasa_telemetry_card").fetchSemanticsNodes().isEmpty())
     }
 }

@@ -13,6 +13,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
+import com.example.model.AgriculturalLocation
 import com.example.model.AppModule
 import com.example.model.WeatherReport
 import kotlin.math.abs
@@ -133,6 +134,80 @@ object ClimateNotificationHelper {
             .build()
 
         val notificationId = 7100 + (abs(weather.provinceId.hashCode()) % 1000)
+        return dispatchNotification(
+            context = context,
+            notificationId = notificationId,
+            provinceId = weather.provinceId,
+            assessment = assessment,
+            ignoreCooldown = ignoreCooldown,
+            nowMillis = nowMillis
+        )
+    }
+
+    fun showCriticalClimateAlertForLocation(
+        context: Context,
+        location: AgriculturalLocation,
+        assessment: CriticalClimateAlertAssessment,
+        ignoreCooldown: Boolean = false,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Boolean {
+        if (!assessment.isCritical) return false
+        ensureNotificationChannel(context)
+        if (!hasNotificationPermission(context)) return false
+
+        val notificationId = 7100 + (abs(location.id.hashCode()) % 1000)
+        return dispatchNotification(
+            context = context,
+            notificationId = notificationId,
+            provinceId = location.provinceId,
+            assessment = assessment,
+            ignoreCooldown = ignoreCooldown,
+            nowMillis = nowMillis
+        )
+    }
+
+    private fun dispatchNotification(
+        context: Context,
+        notificationId: Int,
+        provinceId: String,
+        assessment: CriticalClimateAlertAssessment,
+        ignoreCooldown: Boolean,
+        nowMillis: Long
+    ): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val lastFingerprint = prefs.getString(KEY_LAST_FINGERPRINT, null)
+        val lastTimestamp = prefs.getLong(KEY_LAST_ALERT_TS, 0L)
+        val isDuplicateWithinCooldown = lastFingerprint == assessment.fingerprint &&
+            (nowMillis - lastTimestamp) in 0L..COOLDOWN_MILLIS
+
+        if (!ignoreCooldown && isDuplicateWithinCooldown) {
+            return false
+        }
+
+        val launchIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_OPEN_MODULE, AppModule.CLIMA.route)
+            putExtra(EXTRA_PROVINCE_ID, provinceId)
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            abs(provinceId.hashCode()),
+            launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_climate_alert)
+            .setContentTitle(assessment.title)
+            .setContentText(assessment.shortSummary)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(assessment.expandedBody))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .build()
+
         return try {
             NotificationManagerCompat.from(context).notify(notificationId, notification)
             prefs.edit()
