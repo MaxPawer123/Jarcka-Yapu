@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -57,6 +58,7 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,12 +80,16 @@ import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.LocalAgronomyDataset
+import com.example.model.AgriculturalLocation
 import com.example.model.ConnectivityMode
 import com.example.model.CropType
 import com.example.model.DiagnosisResult
 import com.example.model.Municipality
 import com.example.model.ScanUiState
+import com.example.ui.components.ActiveLocationBanner
 import com.example.ui.components.CategoryBadge
+import com.example.ui.components.InlineAiDiagnosisResultCard
+import com.example.ui.components.LocalAromaCoverageNotice
 import com.example.ui.components.UrgencyPill
 import com.example.ui.theme.AzulCieloNasa
 import com.example.ui.theme.AzulCieloSuave
@@ -118,7 +124,12 @@ fun DiagnosisScreen(
     onOpenCamera: () -> Unit,
     onPhotoSelected: (Uri?) -> Unit,
     onFarmerNoteChange: (String) -> Unit,
-    onAnalyzePhoto: () -> Unit
+    onAnalyzePhoto: () -> Unit,
+    onSaveAiToParcela: (DiagnosisResult) -> Unit = {},
+    onGenerateAiPdf: (DiagnosisResult) -> Unit = {},
+    activeLocation: AgriculturalLocation? = null,
+    onChangeLocation: () -> Unit = {},
+    realCrossClimateAlert: String? = null
 ) {
     Column(
         modifier = Modifier
@@ -177,6 +188,8 @@ fun DiagnosisScreen(
         if (selectedInputTab == 0) {
             OfflineCropDiagnosisTab(
                 selectedMunicipality = selectedMunicipality,
+                activeLocation = activeLocation,
+                onChangeLocation = onChangeLocation,
                 selectedCropFilter = selectedCropFilter,
                 selectedSymptomTag = selectedSymptomTag,
                 filteredDiagnoses = filteredDiagnoses,
@@ -189,6 +202,8 @@ fun DiagnosisScreen(
             OnlineAiScannerTab(
                 connectivityMode = connectivityMode,
                 selectedMunicipality = selectedMunicipality,
+                activeLocation = activeLocation,
+                onChangeLocation = onChangeLocation,
                 selectedPhotoUri = selectedPhotoUri,
                 farmerNote = farmerNote,
                 scanUiState = scanUiState,
@@ -197,7 +212,11 @@ fun DiagnosisScreen(
                 onPhotoSelected = onPhotoSelected,
                 onFarmerNoteChange = onFarmerNoteChange,
                 onAnalyzePhoto = onAnalyzePhoto,
-                onSwitchToOfflineTab = { onSelectInputTab(0) }
+                onSwitchToOfflineTab = { onSelectInputTab(0) },
+                onSaveToParcela = onSaveAiToParcela,
+                onGeneratePdf = onGenerateAiPdf,
+                onOpenFullDiagnosis = onOpenDiagnosis,
+                realCrossClimateAlert = realCrossClimateAlert
             )
         }
     }
@@ -206,6 +225,8 @@ fun DiagnosisScreen(
 @Composable
 private fun OfflineCropDiagnosisTab(
     selectedMunicipality: Municipality,
+    activeLocation: AgriculturalLocation?,
+    onChangeLocation: () -> Unit,
     selectedCropFilter: CropType?,
     selectedSymptomTag: String?,
     filteredDiagnoses: List<DiagnosisResult>,
@@ -219,8 +240,25 @@ private fun OfflineCropDiagnosisTab(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        if (activeLocation != null) {
+            item {
+                ActiveLocationBanner(
+                    location = activeLocation,
+                    onChangeLocation = onChangeLocation
+                )
+            }
+            if (!activeLocation.hasLocalAromaFicha) {
+                item {
+                    LocalAromaCoverageNotice(location = activeLocation)
+                }
+            }
+        }
+
         item {
-            AltiplanoHeroBanner(municipality = selectedMunicipality)
+            AltiplanoHeroBanner(
+                municipality = selectedMunicipality,
+                activeLocation = activeLocation
+            )
         }
 
         item {
@@ -356,7 +394,16 @@ private fun OfflineCropDiagnosisTab(
 }
 
 @Composable
-private fun AltiplanoHeroBanner(municipality: Municipality) {
+private fun AltiplanoHeroBanner(
+    municipality: Municipality,
+    activeLocation: AgriculturalLocation? = null
+) {
+    val badgeLabel = if (activeLocation != null) {
+        val altPart = activeLocation.altitudeMeters?.let { " · $it m s.n.m." }.orEmpty()
+        "${activeLocation.shortLabel()}$altPart"
+    } else {
+        "${municipality.displayName} · ${municipality.altitudeMeters} m s.n.m."
+    }
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
@@ -369,7 +416,7 @@ private fun AltiplanoHeroBanner(municipality: Municipality) {
         ) {
             Image(
                 painter = painterResource(id = R.drawable.img_altiplano_hero),
-                contentDescription = "Cultivos en el Altiplano de la Provincia Aroma",
+                contentDescription = "Cultivos en el campo agrícola de Bolivia",
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop
             )
@@ -396,7 +443,7 @@ private fun AltiplanoHeroBanner(municipality: Municipality) {
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(
-                        text = "${municipality.displayName} · ${municipality.altitudeMeters} m s.n.m.",
+                        text = badgeLabel,
                         style = MaterialTheme.typography.labelSmall,
                         color = VerdeBosqueAndino,
                         fontWeight = FontWeight.Bold,
@@ -566,6 +613,8 @@ private fun LocalDiagnosisCard(
 private fun OnlineAiScannerTab(
     connectivityMode: ConnectivityMode,
     selectedMunicipality: Municipality,
+    activeLocation: AgriculturalLocation?,
+    onChangeLocation: () -> Unit,
     selectedPhotoUri: Uri?,
     farmerNote: String,
     scanUiState: ScanUiState,
@@ -574,10 +623,15 @@ private fun OnlineAiScannerTab(
     onPhotoSelected: (Uri?) -> Unit,
     onFarmerNoteChange: (String) -> Unit,
     onAnalyzePhoto: () -> Unit,
-    onSwitchToOfflineTab: () -> Unit
+    onSwitchToOfflineTab: () -> Unit,
+    onSaveToParcela: (DiagnosisResult) -> Unit,
+    onGeneratePdf: (DiagnosisResult) -> Unit,
+    onOpenFullDiagnosis: (DiagnosisResult) -> Unit,
+    realCrossClimateAlert: String? = null
 ) {
     val context = LocalContext.current
     var permissionMessage by remember { mutableStateOf<String?>(null) }
+    val listState = rememberLazyListState()
 
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -597,46 +651,23 @@ private fun OnlineAiScannerTab(
         }
     }
 
+    LaunchedEffect(scanUiState) {
+        if (scanUiState is ScanUiState.Loading || scanUiState is ScanUiState.Success) {
+            val lastIdx = (listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
+            listState.animateScrollToItem(lastIdx)
+        }
+    }
+
+    val activePlaceLabel = activeLocation?.let {
+        "${it.municipalityName} (${it.departmentName})"
+    } ?: selectedMunicipality.displayName
+
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = AzulCieloSuave),
-                border = BorderStroke(1.2.dp, AzulCieloNasa.copy(alpha = 0.4f))
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.AutoAwesome,
-                            contentDescription = null,
-                            tint = AzulCieloNasa
-                        )
-                        Text(
-                            text = "Escáner Universal IA · Cualquier Cultivo",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = AzulCieloNasa
-                        )
-                    }
-                    Text(
-                        text = "Toma una foto nítida de hojas, panojas, raíces o frutos de haba, cebada, alfalfa, cebolla, papa o quinua. La IA responderá en los 5 bloques oficiales adaptados a ${selectedMunicipality.displayName}.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            }
-        }
-
         if (connectivityMode == ConnectivityMode.OFFLINE_CAMPO) {
             item {
                 Card(
@@ -677,6 +708,50 @@ private fun OnlineAiScannerTab(
                             Text("Cambiar a Modo Nube Online")
                         }
                     }
+                }
+            }
+        }
+
+        if (activeLocation != null) {
+            item {
+                ActiveLocationBanner(
+                    location = activeLocation,
+                    onChangeLocation = onChangeLocation
+                )
+            }
+        }
+
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = AzulCieloSuave),
+                border = BorderStroke(1.2.dp, AzulCieloNasa.copy(alpha = 0.4f))
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.AutoAwesome,
+                            contentDescription = null,
+                            tint = AzulCieloNasa
+                        )
+                        Text(
+                            text = "Escáner Universal IA · Cualquier Cultivo",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = AzulCieloNasa
+                        )
+                    }
+                    Text(
+                        text = "Toma una foto nítida de hojas, panojas, raíces o frutos de haba, cebada, alfalfa, cebolla, papa, quinua o cualquier cultivo boliviano. La IA responderá en los 5 bloques oficiales adaptados a $activePlaceLabel.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 }
             }
         }
@@ -817,19 +892,19 @@ private fun OnlineAiScannerTab(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(20.dp),
+                                .padding(18.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             CircularProgressIndicator(color = VerdeBosqueAndino)
                             Column {
                                 Text(
-                                    text = "Analizando imagen con Gemini IA...",
+                                    text = "Analizando rápido con Gemini IA...",
                                     style = MaterialTheme.typography.titleMedium,
                                     color = VerdeBosqueAndino
                                 )
                                 Text(
-                                    text = "Generando diagnóstico en los 5 bloques agronómicos.",
+                                    text = "La respuesta completa aparecerá aquí abajo.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = VerdeHojaCultivo
                                 )
@@ -886,7 +961,34 @@ private fun OnlineAiScannerTab(
                         }
                     }
                 }
-                else -> {
+                is ScanUiState.Success -> {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OutlinedButton(
+                            onClick = onAnalyzePhoto,
+                            enabled = selectedPhotoUri != null,
+                            border = BorderStroke(1.2.dp, AzulCieloNasa),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("analyze_ai_button")
+                        ) {
+                            Icon(Icons.Filled.Refresh, contentDescription = null, tint = AzulCieloNasa)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Volver a analizar con IA", color = AzulCieloNasa)
+                        }
+
+                        InlineAiDiagnosisResultCard(
+                            result = scanUiState.result,
+                            municipality = selectedMunicipality,
+                            onSaveToParcela = onSaveToParcela,
+                            onGeneratePdf = onGeneratePdf,
+                            onOpenFullScreen = onOpenFullDiagnosis,
+                            activeLocation = activeLocation,
+                            realCrossClimateAlert = realCrossClimateAlert
+                        )
+                    }
+                }
+                is ScanUiState.Idle -> {
                     Button(
                         onClick = onAnalyzePhoto,
                         enabled = selectedPhotoUri != null,

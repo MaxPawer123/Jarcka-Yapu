@@ -1,6 +1,9 @@
 package com.example
 
+import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -16,11 +19,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.SatelliteAlt
 import androidx.compose.material.icons.filled.WbSunny
@@ -40,6 +47,7 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -56,6 +64,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -67,18 +78,21 @@ import com.example.app.configureAppCheck
 import com.example.model.AppModule
 import com.example.model.ConnectivityMode
 import com.example.model.PdfExportState
+import com.example.notifications.ClimateAlertScheduler
+import com.example.notifications.ClimateNotificationHelper
 import com.example.pdf.DiagnosisPdfReportGenerator
-import com.example.ui.WeatherAlertsScreen
 import com.example.ui.camera.CropCameraScreen
 import com.example.ui.components.BrandAvatarBadge
 import com.example.ui.components.BrandCustomizationDialog
 import com.example.ui.components.ConnectivityModeSwitchPill
 import com.example.ui.components.PdfExportDialog
+import com.example.ui.screens.BoliviaFocusSection
+import com.example.ui.screens.ClimaYSueloBoliviaScreen
 import com.example.ui.screens.ClimateScreen
 import com.example.ui.screens.DiagnosisResultScreen
 import com.example.ui.screens.DiagnosisScreen
+import com.example.ui.screens.LocationSelectionScreen
 import com.example.ui.screens.NotebookScreen
-import com.example.ui.screens.SoilConservationScreen
 import com.example.ui.theme.BlancoPuro
 import com.example.ui.theme.DoradoAltiplano
 import com.example.ui.theme.JarkaYapuTheme
@@ -86,33 +100,87 @@ import com.example.ui.theme.VerdeBosqueAndino
 import com.example.ui.theme.VerdeHojaCultivo
 import com.example.ui.theme.VerdeMentaSuave
 import com.example.viewmodel.JarkaYapuViewModel
+import com.example.viewmodel.LocationViewModel
+import com.example.viewmodel.WeatherViewModel
 
 class MainActivity : ComponentActivity() {
+
+    private var pendingModuleFromNotification by mutableStateOf<String?>(null)
+    private var pendingProvinceFromNotification by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         // STEP 1: Configurar Firebase App Check antes de setContent o ViewModels
         configureAppCheck(this, intent)
 
+        // Inicializar canal de notificaciones críticas de clima y monitoreo en segundo plano
+        ClimateNotificationHelper.ensureNotificationChannel(this)
+        ClimateAlertScheduler.syncSchedule(this)
+        consumeNotificationIntent(intent)
+
         enableEdgeToEdge()
         setContent {
             JarkaYapuTheme(darkTheme = false) {
-                JarkaYapuApp()
+                JarkaYapuApp(
+                    pendingRoute = pendingModuleFromNotification,
+                    pendingProvinceId = pendingProvinceFromNotification,
+                    onConsumeNotificationLaunch = {
+                        pendingModuleFromNotification = null
+                        pendingProvinceFromNotification = null
+                    }
+                )
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        consumeNotificationIntent(intent)
+    }
+
+    private fun consumeNotificationIntent(intent: Intent?) {
+        val route = intent?.getStringExtra(ClimateNotificationHelper.EXTRA_OPEN_MODULE)
+        val provinceId = intent?.getStringExtra(ClimateNotificationHelper.EXTRA_PROVINCE_ID)
+        if (!route.isNullOrBlank()) {
+            pendingModuleFromNotification = route
+        }
+        if (!provinceId.isNullOrBlank()) {
+            pendingProvinceFromNotification = provinceId
         }
     }
 }
 
+private const val ROUTE_LOCATION_SELECTION = "ubicacion"
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun JarkaYapuApp(
-    viewModel: JarkaYapuViewModel = viewModel()
+    viewModel: JarkaYapuViewModel = viewModel(),
+    locationViewModel: LocationViewModel = viewModel(),
+    weatherViewModel: WeatherViewModel = viewModel(),
+    pendingRoute: String? = null,
+    pendingProvinceId: String? = null,
+    onConsumeNotificationLaunch: () -> Unit = {}
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: AppModule.DIAGNOSTICO.route
 
+    val activeLocation by viewModel.activeLocation.collectAsStateWithLifecycle()
+    val locationFormState by locationViewModel.formState.collectAsStateWithLifecycle()
+    val filteredCommunities by locationViewModel.filteredCommunities.collectAsStateWithLifecycle()
+    val savedLocations by locationViewModel.savedLocations.collectAsStateWithLifecycle()
+    val weatherUiState by weatherViewModel.weatherUiState.collectAsStateWithLifecycle()
+    val selectedCropProfile by weatherViewModel.selectedCropProfile.collectAsStateWithLifecycle()
+    val crossClimateAlertSummary by weatherViewModel.crossClimateAlertSummary.collectAsStateWithLifecycle()
+
     val connectivityMode by viewModel.connectivityMode.collectAsStateWithLifecycle()
+    LaunchedEffect(connectivityMode) {
+        weatherViewModel.syncConnectivityMode(connectivityMode)
+    }
+
     val selectedMunicipality by viewModel.selectedMunicipality.collectAsStateWithLifecycle()
     val diagnosisInputTab by viewModel.diagnosisInputTab.collectAsStateWithLifecycle()
     val selectedCropFilter by viewModel.selectedCropFilter.collectAsStateWithLifecycle()
@@ -130,10 +198,71 @@ fun JarkaYapuApp(
     val customLogoPath by viewModel.customLogoPath.collectAsStateWithLifecycle()
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
     val pdfExportState by viewModel.pdfExportState.collectAsStateWithLifecycle()
+    val selectedDepartment by viewModel.selectedDepartment.collectAsStateWithLifecycle()
+    val selectedProvince by viewModel.selectedProvince.collectAsStateWithLifecycle()
+    val boliviaWeatherState by viewModel.boliviaWeatherState.collectAsStateWithLifecycle()
+    val boliviaSoilState by viewModel.boliviaSoilState.collectAsStateWithLifecycle()
+    val climateAlertsEnabled by viewModel.climateAlertsEnabled.collectAsStateWithLifecycle()
+    val lastClimateAlertStatus by viewModel.lastClimateAlertStatus.collectAsStateWithLifecycle()
+
+    val openLocationSelector: () -> Unit = {
+        viewModel.closeDiagnosisResult()
+        locationViewModel.syncFormWithLocation(activeLocation)
+        navController.navigate(ROUTE_LOCATION_SELECTION) {
+            launchSingleTop = true
+        }
+    }
 
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val snackbarHostState = remember { SnackbarHostState() }
     var showBrandDialog by remember { mutableStateOf(false) }
+    var hasNotificationPermission by remember {
+        mutableStateOf(ClimateNotificationHelper.hasNotificationPermission(context))
+    }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasNotificationPermission = ClimateNotificationHelper.hasNotificationPermission(context) || granted
+        viewModel.onNotificationPermissionResult(hasNotificationPermission)
+    }
+
+    val requestNotificationPermissionAction = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            hasNotificationPermission = ClimateNotificationHelper.hasNotificationPermission(context)
+            viewModel.onNotificationPermissionResult(hasNotificationPermission)
+        }
+    }
+
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasNotificationPermission = ClimateNotificationHelper.hasNotificationPermission(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(pendingRoute, pendingProvinceId) {
+        if (!pendingProvinceId.isNullOrBlank()) {
+            viewModel.selectBoliviaProvince(pendingProvinceId)
+        }
+        if (!pendingRoute.isNullOrBlank()) {
+            viewModel.closeDiagnosisResult()
+            navController.navigate(pendingRoute) {
+                popUpTo(navController.graph.findStartDestination().id) {
+                    saveState = true
+                }
+                launchSingleTop = true
+                restoreState = true
+            }
+            onConsumeNotificationLaunch()
+        }
+    }
 
     val createPdfDocumentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/pdf")
@@ -168,8 +297,7 @@ fun JarkaYapuApp(
                     title = {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.clickable { showBrandDialog = true }
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             BrandAvatarBadge(
                                 customLogoPath = customLogoPath,
@@ -182,15 +310,37 @@ fun JarkaYapuApp(
                                     color = BlancoPuro,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.clickable { showBrandDialog = true }
                                 )
-                                Text(
-                                    text = creatorCredit,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = VerdeMentaSuave,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Surface(
+                                    onClick = openLocationSelector,
+                                    color = VerdeHojaCultivo.copy(alpha = 0.65f),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier
+                                        .heightIn(min = 28.dp)
+                                        .testTag("topbar_location_button")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.LocationOn,
+                                            contentDescription = "Cambiar ubicación agrícola",
+                                            tint = DoradoAltiplano,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Text(
+                                            text = activeLocation.shortLabel(),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = VerdeMentaSuave,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
                             }
                         }
                     },
@@ -204,7 +354,7 @@ fun JarkaYapuApp(
                 )
             },
             bottomBar = {
-                if (!useNavigationRail && activeDiagnosis == null) {
+                if (!useNavigationRail && activeDiagnosis == null && currentRoute != ROUTE_LOCATION_SELECTION) {
                     NavigationBar(
                         containerColor = MaterialTheme.colorScheme.surface,
                         modifier = Modifier.navigationBarsPadding()
@@ -255,7 +405,7 @@ fun JarkaYapuApp(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                if (useNavigationRail && activeDiagnosis == null) {
+                if (useNavigationRail && activeDiagnosis == null && currentRoute != ROUTE_LOCATION_SELECTION) {
                     NavigationRail(
                         containerColor = MaterialTheme.colorScheme.surface,
                         modifier = Modifier.fillMaxHeight()
@@ -295,11 +445,17 @@ fun JarkaYapuApp(
                     if (diagnosisDetail != null) {
                         DiagnosisResultScreen(
                             diagnosis = diagnosisDetail,
-                            municipality = selectedMunicipality,
-                            climate = viewModel.getClimateFor(selectedMunicipality),
+                            municipality = activeLocation.legacyMunicipalityOrNull() ?: selectedMunicipality,
+                            climate = viewModel.getClimateOrNull(activeLocation),
+                            activeLocation = activeLocation,
+                            realCrossClimateAlert = crossClimateAlertSummary,
                             onBack = { viewModel.closeDiagnosisResult() },
                             onSaveToParcela = { parcelaName ->
-                                viewModel.saveDiagnosisToParcela(diagnosisDetail, parcelaName)
+                                viewModel.saveDiagnosisToParcela(
+                                    result = diagnosisDetail,
+                                    parcelaName = parcelaName,
+                                    overrideCrossClimateAlert = crossClimateAlertSummary
+                                )
                             },
                             onSaveExpense = { parcela, crop, title, inputName, inputCost, days, rate, notes ->
                                 viewModel.addCostEntry(
@@ -344,23 +500,94 @@ fun JarkaYapuApp(
                                     onOpenCamera = { viewModel.openCameraX() },
                                     onPhotoSelected = { viewModel.setSelectedPhoto(it) },
                                     onFarmerNoteChange = { viewModel.updateFarmerNote(it) },
-                                    onAnalyzePhoto = { viewModel.analyzeSelectedPhotoWithAi() }
+                                    onAnalyzePhoto = { viewModel.analyzeSelectedPhotoWithAi() },
+                                    onSaveAiToParcela = { result ->
+                                        viewModel.saveDiagnosisToParcela(
+                                            result = result,
+                                            parcelaName = activeLocation.parcelaName.ifBlank {
+                                                "Parcela ${activeLocation.municipalityName}"
+                                            },
+                                            overrideCrossClimateAlert = crossClimateAlertSummary
+                                        )
+                                    },
+                                    onGenerateAiPdf = { result ->
+                                        viewModel.generatePdfFromResult(
+                                            result = result,
+                                            overrideCrossClimateAlert = crossClimateAlertSummary
+                                        )
+                                    },
+                                    activeLocation = activeLocation,
+                                    onChangeLocation = openLocationSelector,
+                                    realCrossClimateAlert = crossClimateAlertSummary
                                 )
                             }
 
                             composable(AppModule.CLIMA.route) {
-                                WeatherAlertsScreen(
-                                    selectedMunicipality = selectedMunicipality,
+                                ClimateScreen(
+                                    weatherUiState = weatherUiState,
+                                    activeLocation = activeLocation,
+                                    selectedDepartment = selectedDepartment,
+                                    selectedProvince = selectedProvince,
+                                    selectedCropProfile = selectedCropProfile,
                                     connectivityMode = connectivityMode,
-                                    onSelectMunicipality = { viewModel.selectMunicipality(it) }
+                                    climateAlertsEnabled = climateAlertsEnabled,
+                                    hasNotificationPermission = hasNotificationPermission,
+                                    lastAlertStatus = lastClimateAlertStatus,
+                                    onSelectDepartment = { viewModel.selectBoliviaDepartment(it) },
+                                    onSelectProvince = { viewModel.selectBoliviaProvince(it) },
+                                    onSelectCropProfile = { weatherViewModel.selectCropProfile(it) },
+                                    onRefreshWeather = { weatherViewModel.refreshWeather() },
+                                    onChangeLocation = openLocationSelector,
+                                    onToggleClimateAlerts = { enabled ->
+                                        viewModel.setClimateAlertsEnabled(enabled)
+                                        if (enabled && !hasNotificationPermission) {
+                                            requestNotificationPermissionAction()
+                                        }
+                                    },
+                                    onRequestNotificationPermission = requestNotificationPermissionAction,
+                                    onTestClimateAlert = {
+                                        if (!hasNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                            requestNotificationPermissionAction()
+                                        } else {
+                                            viewModel.evaluateOrTestCriticalAlert()
+                                        }
+                                    }
                                 )
                             }
 
                             composable(AppModule.SUELOS.route) {
-                                SoilConservationScreen(
-                                    selectedMunicipality = selectedMunicipality,
-                                    soilProfile = viewModel.getSoilProfileFor(selectedMunicipality),
-                                    onSelectMunicipality = { viewModel.selectMunicipality(it) }
+                                ClimaYSueloBoliviaScreen(
+                                    focusSection = BoliviaFocusSection.SUELOS,
+                                    connectivityMode = connectivityMode,
+                                    selectedDepartment = selectedDepartment,
+                                    selectedProvince = selectedProvince,
+                                    weatherState = boliviaWeatherState,
+                                    soilState = boliviaSoilState,
+                                    selectedAromaMunicipality = selectedMunicipality,
+                                    climateAlertsEnabled = climateAlertsEnabled,
+                                    hasNotificationPermission = hasNotificationPermission,
+                                    lastAlertStatus = lastClimateAlertStatus,
+                                    onSelectDepartment = { viewModel.selectBoliviaDepartment(it) },
+                                    onSelectProvince = { viewModel.selectBoliviaProvince(it) },
+                                    onSelectAromaMunicipality = { viewModel.selectMunicipality(it) },
+                                    onRefreshTelemetry = { viewModel.refreshBoliviaTelemetry(forceNetwork = true) },
+                                    onUseOfflineFallback = { viewModel.activateOfflineSoilAndWeatherFallback() },
+                                    onToggleClimateAlerts = { enabled ->
+                                        viewModel.setClimateAlertsEnabled(enabled)
+                                        if (enabled && !hasNotificationPermission) {
+                                            requestNotificationPermissionAction()
+                                        }
+                                    },
+                                    onRequestNotificationPermission = requestNotificationPermissionAction,
+                                    onTestClimateAlert = {
+                                        if (!hasNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                            requestNotificationPermissionAction()
+                                        } else {
+                                            viewModel.evaluateOrTestCriticalAlert()
+                                        }
+                                    },
+                                    activeLocation = activeLocation,
+                                    onChangeLocation = openLocationSelector
                                 )
                             }
 
@@ -385,7 +612,54 @@ fun JarkaYapuApp(
                                             notes = notes
                                         )
                                     },
-                                    onDeleteCostEntry = { viewModel.deleteCostEntry(it) }
+                                    onDeleteCostEntry = { viewModel.deleteCostEntry(it) },
+                                    activeLocation = activeLocation,
+                                    onChangeLocation = openLocationSelector
+                                )
+                            }
+
+                            composable(ROUTE_LOCATION_SELECTION) {
+                                LocationSelectionScreen(
+                                    catalog = locationViewModel.catalog,
+                                    formState = locationFormState,
+                                    filteredCommunities = filteredCommunities,
+                                    savedLocations = savedLocations,
+                                    activeLocation = activeLocation,
+                                    hasLocationPermission = { locationViewModel.hasLocationPermission() },
+                                    onBack = { navController.popBackStack() },
+                                    onSelectDepartment = { locationViewModel.onSelectDepartment(it) },
+                                    onSelectProvince = { locationViewModel.onSelectProvince(it) },
+                                    onSelectMunicipality = { locationViewModel.onSelectMunicipality(it) },
+                                    onCommunitySearchQueryChange = { locationViewModel.onCommunitySearchQueryChange(it) },
+                                    onSelectCommunity = { locationViewModel.onSelectCommunity(it) },
+                                    onRegisterManualCommunity = { name, lat, lon, useGps ->
+                                        locationViewModel.registerManualCommunity(name, lat, lon, useGps)
+                                    },
+                                    onParcelaNameChange = { locationViewModel.onParcelaNameChange(it) },
+                                    onLatitudeChange = { locationViewModel.onLatitudeInputChange(it) },
+                                    onLongitudeChange = { locationViewModel.onLongitudeInputChange(it) },
+                                    onAltitudeChange = { locationViewModel.onAltitudeInputChange(it) },
+                                    onToggleFormFavorite = { locationViewModel.onToggleFormFavorite() },
+                                    onRequestGpsLocation = { locationViewModel.captureDeviceGpsLocation() },
+                                    onLocationPermissionDenied = { locationViewModel.onLocationPermissionDenied() },
+                                    onSaveLocation = {
+                                        locationViewModel.saveActiveLocation { saved ->
+                                            viewModel.notifyMessage(
+                                                "Ubicación activa: ${saved.parcelaName} (${saved.municipalityName}, ${saved.departmentName})"
+                                            )
+                                            navController.popBackStack()
+                                        }
+                                    },
+                                    onActivateSavedLocation = { loc ->
+                                        locationViewModel.activateSavedLocation(loc) { activated ->
+                                            viewModel.notifyMessage(
+                                                "Ubicación activada: ${activated.parcelaName} (${activated.municipalityName})"
+                                            )
+                                            navController.popBackStack()
+                                        }
+                                    },
+                                    onToggleSavedFavorite = { locationViewModel.toggleFavorite(it) },
+                                    onDeleteSavedLocation = { locationViewModel.deleteSavedLocation(it) }
                                 )
                             }
                         }
@@ -409,6 +683,7 @@ fun JarkaYapuApp(
     if (isCameraOpen) {
         CropCameraScreen(
             municipality = selectedMunicipality,
+            activeLocation = activeLocation,
             onClose = { viewModel.closeCameraX() },
             onPhotoCaptured = { captured, analyzeImmediately ->
                 viewModel.onCameraXPhotoCaptured(

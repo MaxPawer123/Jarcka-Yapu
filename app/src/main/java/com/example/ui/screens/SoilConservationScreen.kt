@@ -40,8 +40,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.model.AgriculturalLocation
 import com.example.model.Municipality
 import com.example.model.NasaSoilProfile
+import com.example.ui.components.ActiveLocationBanner
+import com.example.ui.components.LocalAromaCoverageNotice
 import com.example.ui.components.UrgencyPill
 import com.example.ui.theme.AzulCieloNasa
 import com.example.ui.theme.AzulCieloSuave
@@ -57,8 +60,10 @@ import com.example.ui.theme.VerdeMentaSuave
 @Composable
 fun SoilConservationScreen(
     selectedMunicipality: Municipality,
-    soilProfile: NasaSoilProfile,
-    onSelectMunicipality: (Municipality) -> Unit
+    soilProfile: NasaSoilProfile?,
+    onSelectMunicipality: (Municipality) -> Unit,
+    activeLocation: AgriculturalLocation? = null,
+    onChangeLocation: () -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier
@@ -67,6 +72,14 @@ fun SoilConservationScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        if (activeLocation != null) {
+            item {
+                ActiveLocationBanner(
+                    location = activeLocation,
+                    onChangeLocation = onChangeLocation
+                )
+            }
+        }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -104,8 +117,15 @@ fun SoilConservationScreen(
             }
         }
 
-        // Panel Satelital NASA POWER / MODIS NDVI / Soil Moisture
-        item {
+        if (soilProfile == null) {
+            if (activeLocation != null) {
+                item {
+                    LocalAromaCoverageNotice(location = activeLocation)
+                }
+            }
+        } else {
+            // Panel Satelital NASA POWER / MODIS NDVI / Soil Moisture
+            item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
@@ -323,6 +343,7 @@ fun SoilConservationScreen(
                     }
                 }
             }
+        }
         }
     }
 }

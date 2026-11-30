@@ -202,8 +202,32 @@ data class Diagnosis(
     @ColumnInfo(name = "is_from_cloud_ai")
     val isFromCloudAi: Boolean = false,
     @ColumnInfo(name = "created_at_millis")
-    val createdAtMillis: Long = System.currentTimeMillis()
-)
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    @ColumnInfo(name = "location_id")
+    val locationId: String? = null,
+    @ColumnInfo(name = "department_name")
+    val departmentName: String = "",
+    @ColumnInfo(name = "province_name")
+    val provinceName: String = "",
+    @ColumnInfo(name = "municipality_name_override")
+    val municipalityNameOverride: String = "",
+    @ColumnInfo(name = "community_name")
+    val communityName: String = "",
+    @ColumnInfo(name = "latitude")
+    val latitude: Double? = null,
+    @ColumnInfo(name = "longitude")
+    val longitude: Double? = null
+) {
+    val effectiveMunicipalityName: String
+        get() = municipalityNameOverride.ifBlank { municipality.displayName }
+
+    fun territorialSummary(): String = buildList {
+        if (departmentName.isNotBlank()) add(departmentName)
+        if (provinceName.isNotBlank()) add("Prov. $provinceName")
+        add(effectiveMunicipalityName)
+        if (communityName.isNotBlank()) add(communityName)
+    }.joinToString(" · ")
+}
 
 @Entity(
     tableName = "expense_records",
@@ -416,8 +440,23 @@ data class SavedDiagnosisEntity(
     val photoUri: String?,
     val referenceResKey: String?,
     val isFromCloudAi: Boolean,
-    val timestampMillis: Long = System.currentTimeMillis()
-)
+    val timestampMillis: Long = System.currentTimeMillis(),
+    @ColumnInfo(name = "location_id")
+    val locationId: String? = null,
+    @ColumnInfo(name = "department_name")
+    val departmentName: String = "",
+    @ColumnInfo(name = "province_name")
+    val provinceName: String = "",
+    @ColumnInfo(name = "community_name")
+    val communityName: String = ""
+) {
+    fun territorialHierarchyLine(): String = buildList {
+        if (departmentName.isNotBlank()) add(departmentName)
+        if (provinceName.isNotBlank()) add("Prov. $provinceName")
+        if (municipalityName.isNotBlank()) add(municipalityName)
+        if (communityName.isNotBlank()) add(communityName)
+    }.joinToString(" · ")
+}
 
 @Entity(tableName = "cost_entries")
 data class CostEntryEntity(
@@ -453,3 +492,160 @@ sealed interface PdfExportState {
     ) : PdfExportState
     data class Error(val message: String) : PdfExportState
 }
+
+data class DailyClimatePoint(
+    val dateLabel: String,
+    val minTempC: Double,
+    val maxTempC: Double,
+    val humidityPct: Int
+)
+
+data class DailySoilPoint(
+    val dateLabel: String,
+    val surfaceMoisturePct: Int,
+    val rootMoisturePct: Int,
+    val soilTempC: Double
+)
+
+@Entity(
+    tableName = "weather_reports",
+    indices = [
+        Index(value = ["department_id"]),
+        Index(value = ["timestamp"])
+    ]
+)
+data class WeatherReport(
+    @PrimaryKey
+    @ColumnInfo(name = "province_id")
+    val provinceId: String,
+    @ColumnInfo(name = "department_id")
+    val departmentId: String,
+    @ColumnInfo(name = "department_name")
+    val departmentName: String,
+    @ColumnInfo(name = "province_name")
+    val provinceName: String,
+    @ColumnInfo(name = "piso_ecologico")
+    val pisoEcologico: String,
+    @ColumnInfo(name = "latitude")
+    val latitude: Double,
+    @ColumnInfo(name = "longitude")
+    val longitude: Double,
+    @ColumnInfo(name = "current_temp_c")
+    val currentTempC: Double,
+    @ColumnInfo(name = "min_temp_c")
+    val minTempC: Double,
+    @ColumnInfo(name = "max_temp_c")
+    val maxTempC: Double,
+    @ColumnInfo(name = "humidity_pct")
+    val humidityPct: Int,
+    @ColumnInfo(name = "precipitation_mm")
+    val precipitationMm: Double,
+    @ColumnInfo(name = "wind_speed_kmh")
+    val windSpeedKmh: Double,
+    @ColumnInfo(name = "overall_risk")
+    val overallRisk: UrgencyLevel,
+    @ColumnInfo(name = "summary_headline")
+    val summaryHeadline: String,
+    @ColumnInfo(name = "alerts")
+    val alerts: List<String>,
+    @ColumnInfo(name = "crop_recommendations")
+    val cropRecommendations: List<String>,
+    @ColumnInfo(name = "weekly_trend_raw")
+    val weeklyTrendRaw: List<String> = emptyList(),
+    @ColumnInfo(name = "timestamp")
+    val timestamp: Long = System.currentTimeMillis(),
+    @ColumnInfo(name = "is_offline_fallback")
+    val isOfflineFallback: Boolean = false
+) {
+    fun trendPoints(): List<DailyClimatePoint> = weeklyTrendRaw.mapNotNull { encoded ->
+        val parts = encoded.split(";")
+        if (parts.size < 4) return@mapNotNull null
+        val minT = parts[1].toDoubleOrNull() ?: return@mapNotNull null
+        val maxT = parts[2].toDoubleOrNull() ?: return@mapNotNull null
+        val hum = parts[3].toIntOrNull() ?: return@mapNotNull null
+        DailyClimatePoint(
+            dateLabel = parts[0],
+            minTempC = minT,
+            maxTempC = maxT,
+            humidityPct = hum.coerceIn(0, 100)
+        )
+    }
+}
+
+@Entity(
+    tableName = "soil_reports",
+    indices = [
+        Index(value = ["department_id"]),
+        Index(value = ["timestamp"])
+    ]
+)
+data class SoilReport(
+    @PrimaryKey
+    @ColumnInfo(name = "province_id")
+    val provinceId: String,
+    @ColumnInfo(name = "department_id")
+    val departmentId: String,
+    @ColumnInfo(name = "department_name")
+    val departmentName: String,
+    @ColumnInfo(name = "province_name")
+    val provinceName: String,
+    @ColumnInfo(name = "piso_ecologico")
+    val pisoEcologico: String,
+    @ColumnInfo(name = "latitude")
+    val latitude: Double,
+    @ColumnInfo(name = "longitude")
+    val longitude: Double,
+    @ColumnInfo(name = "observation_date")
+    val observationDate: String,
+    @ColumnInfo(name = "surface_moisture_pct")
+    val surfaceMoisturePct: Int,
+    @ColumnInfo(name = "root_zone_moisture_pct")
+    val rootZoneMoisturePct: Int,
+    @ColumnInfo(name = "soil_temp_c")
+    val soilTempC: Double,
+    @ColumnInfo(name = "solar_radiation_kwh")
+    val solarRadiationKwh: Double,
+    @ColumnInfo(name = "risk_level")
+    val riskLevel: UrgencyLevel,
+    @ColumnInfo(name = "soil_status_title")
+    val soilStatusTitle: String,
+    @ColumnInfo(name = "soil_diagnosis_summary")
+    val soilDiagnosisSummary: String,
+    @ColumnInfo(name = "conservation_plan_steps")
+    val conservationPlanSteps: List<String>,
+    @ColumnInfo(name = "weekly_soil_trend_raw")
+    val weeklySoilTrendRaw: List<String> = emptyList(),
+    @ColumnInfo(name = "timestamp")
+    val timestamp: Long = System.currentTimeMillis(),
+    @ColumnInfo(name = "is_offline_fallback")
+    val isOfflineFallback: Boolean = false
+) {
+    fun soilTrendPoints(): List<DailySoilPoint> = weeklySoilTrendRaw.mapNotNull { encoded ->
+        val parts = encoded.split(";")
+        if (parts.size < 4) return@mapNotNull null
+        val surf = parts[1].toIntOrNull() ?: return@mapNotNull null
+        val root = parts[2].toIntOrNull() ?: return@mapNotNull null
+        val temp = parts[3].toDoubleOrNull() ?: return@mapNotNull null
+        DailySoilPoint(
+            dateLabel = parts[0],
+            surfaceMoisturePct = surf.coerceIn(0, 100),
+            rootMoisturePct = root.coerceIn(0, 100),
+            soilTempC = temp
+        )
+    }
+}
+
+sealed interface BoliviaTelemetryUiState<out T> {
+    data object Loading : BoliviaTelemetryUiState<Nothing>
+    data class Success<T>(
+        val data: T,
+        val sourceBadge: String,
+        val networkWarning: String? = null,
+        val isRefreshing: Boolean = false
+    ) : BoliviaTelemetryUiState<T>
+    data class Error<T>(
+        val message: String,
+        val cachedFallback: T? = null
+    ) : BoliviaTelemetryUiState<T>
+}
+

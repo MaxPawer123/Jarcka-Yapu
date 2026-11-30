@@ -13,8 +13,10 @@ import com.example.model.ExpenseRecord
 import com.example.model.Municipality
 import com.example.model.Pest
 import com.example.model.SavedDiagnosisEntity
+import com.example.model.SoilReport
 import com.example.model.Treatment
 import com.example.model.WeatherAlert
+import com.example.model.WeatherReport
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -182,4 +184,46 @@ interface CostEntryDao {
 
     @Query("DELETE FROM cost_entries WHERE id = :id")
     suspend fun deleteById(id: Long)
+}
+
+@Dao
+interface WeatherReportDao {
+    @Query("SELECT * FROM weather_reports WHERE province_id = :provinceId LIMIT 1")
+    fun observeByProvince(provinceId: String): Flow<WeatherReport?>
+
+    @Query("SELECT * FROM weather_reports WHERE province_id = :provinceId LIMIT 1")
+    suspend fun getByProvince(provinceId: String): WeatherReport?
+
+    @Query("SELECT * FROM weather_reports ORDER BY timestamp DESC")
+    suspend fun getAll(): List<WeatherReport>
+
+    @Query("SELECT * FROM weather_reports ORDER BY timestamp DESC")
+    fun observeAll(): Flow<List<WeatherReport>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(report: WeatherReport)
+
+    @Query("DELETE FROM weather_reports WHERE province_id = :provinceId")
+    suspend fun deleteByProvince(provinceId: String)
+}
+
+@Dao
+interface SoilReportDao {
+    @Query("SELECT * FROM soil_reports WHERE province_id = :provinceId LIMIT 1")
+    fun observeByProvince(provinceId: String): Flow<SoilReport?>
+
+    @Query("SELECT * FROM soil_reports WHERE province_id = :provinceId LIMIT 1")
+    suspend fun getByProvince(provinceId: String): SoilReport?
+
+    @Query("SELECT * FROM soil_reports ORDER BY timestamp DESC")
+    suspend fun getAll(): List<SoilReport>
+
+    @Query("SELECT * FROM soil_reports ORDER BY timestamp DESC")
+    fun observeAll(): Flow<List<SoilReport>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(report: SoilReport)
+
+    @Query("DELETE FROM soil_reports WHERE province_id = :provinceId")
+    suspend fun deleteByProvince(provinceId: String)
 }

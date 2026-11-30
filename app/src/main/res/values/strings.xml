@@ -10,4 +10,11 @@
     <string name="share_chooser_title">Compartir diagnóstico agrícola</string>
     <string name="pdf_share_chooser_title">Compartir reporte PDF agrícola</string>
     <string name="pdf_open_chooser_title">Abrir reporte PDF</string>
+    <string name="notification_channel_climate_name">Alertas Críticas de Clima</string>
+    <string name="notification_channel_climate_desc">Notificaciones locales por heladas inminentes, exceso de humedad y riesgos climáticos agrícolas incluso con la app cerrada.</string>
+    <string name="location_title">Ubicación Territorial · Bolivia</string>
+    <string name="location_use_gps">Utilizar mi ubicación GPS</string>
+    <string name="location_save">Guardar ubicación</string>
+    <string name="location_manual_community_title">Registrar comunidad manualmente</string>
+    <string name="location_no_aroma_ficha_notice">Este municipio no cuenta con fichas agronómicas locales offline de la Provincia Aroma. Se muestra la ubicación real seleccionada sin sustituirla con datos de Sica Sica.</string>
 </resources>

@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Log
+import com.example.model.AgriculturalLocation
 import com.example.model.ChemicalTreatment
 import com.example.model.CropType
 import com.example.model.Diagnosis
@@ -22,16 +23,15 @@ import com.google.firebase.ai.type.generationConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
-import java.io.ByteArrayOutputStream
 import kotlin.math.max
 
 private const val TAG = "GeminiVisionService"
-private const val PRIMARY_MODEL = "gemini-3.8-flash"
-private const val FALLBACK_MODEL = "gemini-3.5-flash-lite"
+private const val PRIMARY_MODEL = "gemini-3.5-flash-lite"
+private const val FALLBACK_MODEL = "gemini-3.8-flash"
+private const val MAX_UPLOAD_DIMENSION_PX = 768
 
 /**
  * Servicio de visión artificial basado en Firebase AI Logic (`Firebase.ai`)
@@ -43,67 +43,67 @@ class GeminiVisionService(private val context: Context) {
         Schema.obj(
             properties = mapOf(
                 "cropName" to Schema.string(
-                    description = "Nombre del cultivo detectado en español (ej. Quinua, Haba, Papa, Zanahoria, Cebada, Alfalfa)"
+                    description = "Cultivo en español (ej. Quinua, Haba, Papa, Zanahoria)"
                 ),
                 "commonName" to Schema.string(
-                    description = "Nombre común de la plaga, enfermedad o deficiencia"
+                    description = "Nombre común corto de la plaga, enfermedad o deficiencia"
                 ),
                 "localName" to Schema.string(
-                    description = "Nombre local o andino equivalente en Bolivia"
+                    description = "Nombre local o andino en Bolivia"
                 ),
                 "scientificName" to Schema.string(
-                    description = "Nombre científico si aplica o 'No determinado'"
+                    description = "Nombre científico o 'No determinado'"
                 ),
                 "category" to Schema.enumeration(
                     values = listOf("INSECTO_PLAGA", "HONGO_ENFERMEDAD", "DEFICIENCIA_NUTRICIONAL"),
-                    description = "Categoría del problema agrícola"
+                    description = "Categoría"
                 ),
                 "keySymptoms" to Schema.array(
                     items = Schema.string(),
-                    description = "Exactamente 3 viñetas cortas con síntomas visuales observados en la fotografía"
+                    description = "3 viñetas breves de síntomas visibles en la foto"
                 ),
                 "urgency" to Schema.enumeration(
                     values = listOf("BAJO", "MEDIO", "ALTO"),
-                    description = "Nivel de urgencia"
+                    description = "Urgencia"
                 ),
                 "harvestImpactAlert" to Schema.string(
-                    description = "Alerta breve del impacto en la cosecha"
+                    description = "Alerta breve de impacto en cosecha (1 frase)"
                 ),
                 "organicName" to Schema.string(
-                    description = "Nombre del tratamiento orgánico o bioinsumo local"
+                    description = "Nombre corto del tratamiento orgánico"
                 ),
                 "organicIngredients" to Schema.array(
                     items = Schema.string(),
-                    description = "Lista de ingredientes locales para mochila de 20 litros"
+                    description = "2 a 4 ingredientes para mochila de 20 L"
                 ),
                 "organicSteps" to Schema.array(
                     items = Schema.string(),
-                    description = "Pasos cortos de preparación del bioinsumo"
+                    description = "2 a 3 pasos cortos de preparación"
                 ),
                 "organicApplication" to Schema.string(
-                    description = "Cómo y a qué hora aplicar el preparado orgánico"
+                    description = "Aplicación y horario en 1 frase"
                 ),
                 "chemicalActive" to Schema.string(
-                    description = "Principio activo químico recomendado solo para casos severos"
+                    description = "Principio activo químico solo para casos severos"
                 ),
                 "chemicalDosage20L" to Schema.string(
-                    description = "Dosis exacta en ml o g por mochila de 20 litros"
+                    description = "Dosis por mochila de 20 L"
                 ),
                 "chemicalFrequency" to Schema.string(
-                    description = "Frecuencia de aplicación"
+                    description = "Frecuencia breve"
                 ),
                 "preHarvestDays" to Schema.integer(
-                    description = "Días de carencia antes de cosechar"
+                    description = "Días de carencia"
                 ),
                 "chemicalSafety" to Schema.string(
-                    description = "Advertencia práctica de seguridad para el agricultor"
+                    description = "Advertencia breve de seguridad"
                 ),
                 "culturalPrevention" to Schema.array(
                     items = Schema.string(),
-                    description = "Lista de 3 a 4 prácticas culturales sin costo en insumos"
+                    description = "3 prácticas culturales cortas sin costo"
                 ),
                 "crossClimateAlert" to Schema.string(
-                    description = "Recomendación cruzada considerando heladas, lluvias o vientos del Altiplano"
+                    description = "Recomendación cruzada por clima/helada/viento (1 frase)"
                 )
             )
         )
@@ -114,6 +114,7 @@ class GeminiVisionService(private val context: Context) {
             responseMimeType = "application/json"
             responseSchema = diagnosisSchema
             temperature = 0.2f
+            maxOutputTokens = 750
         }
     }
 
@@ -138,12 +139,13 @@ class GeminiVisionService(private val context: Context) {
     suspend fun analyzeCropPhoto(
         imageUri: Uri,
         municipality: Municipality,
-        farmerNote: String
+        farmerNote: String,
+        activeLocation: AgriculturalLocation? = null
     ): DiagnosisResult {
         val bitmap = decodeAndResizeBitmap(imageUri)
             ?: throw IllegalStateException("No se pudo leer la fotografía seleccionada.")
 
-        val promptText = buildAgronomyPrompt(municipality, farmerNote)
+        val promptText = buildAgronomyPrompt(municipality, farmerNote, activeLocation)
         return diagnoseCropFromBitmap(
             bitmap = bitmap,
             prompt = promptText,
@@ -163,13 +165,13 @@ class GeminiVisionService(private val context: Context) {
         val preparedBitmap = prepareBitmapForUpload(bitmap)
 
         val responseText = try {
-            withTimeout(60_000L) {
+            withTimeout(45_000L) {
                 executeWithModelFallback(preparedBitmap, prompt)
             }
         } catch (e: TimeoutCancellationException) {
             Log.e(TAG, "Gemini Vision timed out", e)
             throw IllegalStateException(
-                "La consulta a la IA superó los 60 segundos. Verifica tu señal móvil e intenta nuevamente."
+                "La consulta a la IA demoró demasiado por señal lenta. Toca Reintentar o usa la Guía Offline."
             )
         } catch (e: CancellationException) {
             throw e
@@ -200,9 +202,13 @@ class GeminiVisionService(private val context: Context) {
     fun toRoomDiagnosis(
         result: DiagnosisResult,
         parcelaName: String,
-        municipality: Municipality
+        municipality: Municipality,
+        activeLocation: AgriculturalLocation? = null
     ): Diagnosis = Diagnosis(
-        parcelaName = parcelaName.ifBlank { "Parcela ${municipality.displayName}" },
+        parcelaName = parcelaName.ifBlank {
+            activeLocation?.parcelaName?.ifBlank { "Parcela ${activeLocation.municipalityName}" }
+                ?: "Parcela ${municipality.displayName}"
+        },
         municipality = municipality,
         cropId = result.cropType.name.lowercase(),
         cropName = result.cropDisplayName,
@@ -217,34 +223,41 @@ class GeminiVisionService(private val context: Context) {
         recommendedChemical = "${result.chemicalTreatment.activeIngredient} (${result.chemicalTreatment.dosagePer20L})",
         crossClimateAlert = result.defaultCrossClimateAlert,
         photoUri = result.capturedPhotoUri,
-        isFromCloudAi = result.isFromCloudAi
+        isFromCloudAi = result.isFromCloudAi,
+        locationId = activeLocation?.id,
+        departmentName = activeLocation?.departmentName.orEmpty(),
+        provinceName = activeLocation?.provinceName.orEmpty(),
+        municipalityNameOverride = activeLocation?.municipalityName.orEmpty(),
+        communityName = activeLocation?.communityName.orEmpty(),
+        latitude = activeLocation?.latitude,
+        longitude = activeLocation?.longitude
     )
 
     fun buildAgronomyPrompt(
         municipality: Municipality,
-        farmerNote: String = ""
+        farmerNote: String = "",
+        activeLocation: AgriculturalLocation? = null
     ): String = buildString {
+        if (activeLocation != null) {
+            val piso = activeLocation.ecologicalRegion ?: "Bolivia"
+            val alt = activeLocation.altitudeMeters?.let { ", $it m s.n.m." }.orEmpty()
+            val communityPart = activeLocation.communityName.takeIf { it.isNotBlank() }
+                ?.let { ", comunidad $it" }.orEmpty()
+            appendLine(
+                "Agrónomo especialista de Bolivia. Ubicación de parcela: ${activeLocation.municipalityName}$communityPart, provincia ${activeLocation.provinceName}, departamento ${activeLocation.departmentName} (piso ecológico: $piso$alt)."
+            )
+        } else {
+            appendLine(
+                "Agrónomo especialista del Altiplano de Bolivia (${municipality.displayName}, ${municipality.altitudeMeters} m)."
+            )
+        }
         appendLine(
-            "Eres un ingeniero agrónomo especialista en sanidad vegetal del Altiplano de La Paz, Bolivia " +
-                "(Provincia Aroma: ${municipality.displayName}, ${municipality.altitudeMeters} m s.n.m.)."
-        )
-        appendLine(
-            "Analiza detalladamente la fotografía enviada por el agricultor " +
-                "(puede ser quinua, haba, papa, zanahoria, cebolla, cebada, alfalfa u otro cultivo)."
-        )
-        appendLine(
-            "Identifica con precisión cualquier insecto visible (chinches, polillas, pulgones, escarabajos, gorgojos, trips), " +
-                "daño fúngico (mildiu, rancha, mancha chocolate en haba, roya, alternaria) o deficiencia nutricional."
+            "Diagnostica rápido y con precisión insectos (chinches, polillas, pulgones, trips), hongos (mildiu, rancha, mancha chocolate, roya) o deficiencias en la foto."
         )
         if (farmerNote.isNotBlank()) {
-            appendLine("Nota del agricultor sobre el cultivo o síntoma: \"$farmerNote\"")
+            appendLine("Nota de campo: \"$farmerNote\"")
         }
-        appendLine("Responde exclusivamente en español claro y práctico para lectura en parcela.")
-        appendLine("Si el daño es leve o la planta se observa sana, indícalo honestamente en urgencia BAJO.")
-        appendLine(
-            "Incluye medidas exactas por mochila de 20 litros tanto en control orgánico/ecológico " +
-                "como en control químico y tiempo de carencia en días."
-        )
+        appendLine("Sé directo, conciso y práctico en español con dosis por mochila de 20 L.")
     }
 
     private suspend fun executeWithModelFallback(
@@ -256,26 +269,29 @@ class GeminiVisionService(private val context: Context) {
             text(promptText)
         }
 
-        val attempts: List<Pair<String, GenerativeModel>> = listOf(
-            PRIMARY_MODEL to primaryModel,
-            FALLBACK_MODEL to fallbackModel,
-            "$FALLBACK_MODEL (reintento)" to fallbackModel
+        val attempts: List<Triple<String, GenerativeModel, Long>> = listOf(
+            Triple(PRIMARY_MODEL, primaryModel, 20_000L),
+            Triple(FALLBACK_MODEL, fallbackModel, 24_000L)
         )
 
         var lastError: Exception? = null
         for ((index, attempt) in attempts.withIndex()) {
-            val (label, model) = attempt
+            val (label, model, timeoutMs) = attempt
             try {
-                if (index == 2) {
-                    delay(1_500L)
+                Log.d(TAG, "Executing fast vision analysis with $label")
+                val response = withTimeout(timeoutMs) {
+                    model.generateContent(requestContent)
                 }
-                Log.d(TAG, "Executing vision analysis with $label")
-                val response = model.generateContent(requestContent)
                 if (!response.text.isNullOrBlank()) {
                     return response.text
                 }
             } catch (e: CancellationException) {
-                throw e
+                if (e is TimeoutCancellationException) {
+                    lastError = e
+                    Log.w(TAG, "Model attempt $label timed out after ${timeoutMs}ms")
+                } else {
+                    throw e
+                }
             } catch (e: Exception) {
                 lastError = e
                 Log.w(TAG, "Model attempt $label failed: ${e.message}")
@@ -394,27 +410,40 @@ class GeminiVisionService(private val context: Context) {
     }
 
     private suspend fun decodeAndResizeBitmap(uri: Uri): Bitmap? = withContext(Dispatchers.IO) {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, bounds)
+        }
+
+        var sampleSize = 1
+        val maxOrig = max(bounds.outWidth, bounds.outHeight)
+        if (maxOrig > MAX_UPLOAD_DIMENSION_PX) {
+            while (maxOrig / (sampleSize * 2) >= MAX_UPLOAD_DIMENSION_PX) {
+                sampleSize *= 2
+            }
+        }
+
+        val decodeOpts = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+            inPreferredConfig = Bitmap.Config.RGB_565
+        }
         val rawBitmap = context.contentResolver.openInputStream(uri)?.use { stream ->
-            BitmapFactory.decodeStream(stream)
+            BitmapFactory.decodeStream(stream, null, decodeOpts)
         } ?: return@withContext null
+
         prepareBitmapForUpload(rawBitmap)
     }
 
     private suspend fun prepareBitmapForUpload(rawBitmap: Bitmap): Bitmap =
         withContext(Dispatchers.Default) {
             val maxDim = max(rawBitmap.width, rawBitmap.height)
-            val scaled = if (maxDim > 1024) {
-                val scale = 1024f / maxDim.toFloat()
+            if (maxDim > MAX_UPLOAD_DIMENSION_PX) {
+                val scale = MAX_UPLOAD_DIMENSION_PX.toFloat() / maxDim.toFloat()
                 val targetW = (rawBitmap.width * scale).toInt().coerceAtLeast(1)
                 val targetH = (rawBitmap.height * scale).toInt().coerceAtLeast(1)
                 Bitmap.createScaledBitmap(rawBitmap, targetW, targetH, true)
             } else {
                 rawBitmap
             }
-
-            val out = ByteArrayOutputStream()
-            scaled.compress(Bitmap.CompressFormat.JPEG, 82, out)
-            val bytes = out.toByteArray()
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: scaled
         }
 }

@@ -86,6 +86,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.model.AgriculturalLocation
 import com.example.model.Municipality
 import com.example.ui.theme.AzulCieloNasa
 import com.example.ui.theme.BlancoPuro
@@ -110,10 +111,12 @@ data class CapturedCropPhoto(
 @Composable
 fun CropCameraScreen(
     municipality: Municipality,
+    activeLocation: AgriculturalLocation? = null,
     onClose: () -> Unit,
     onPhotoCaptured: (photo: CapturedCropPhoto, analyzeImmediately: Boolean) -> Unit
 ) {
     BackHandler(onBack = onClose)
+    val placeLabel = activeLocation?.municipalityName?.takeIf { it.isNotBlank() } ?: municipality.displayName
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -245,7 +248,7 @@ fun CropCameraScreen(
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Text(
-                        text = "Foto lista · ${municipality.displayName}",
+                        text = "Foto lista · $placeLabel",
                         style = MaterialTheme.typography.labelLarge,
                         color = BlancoPuro,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
@@ -372,7 +375,7 @@ fun CropCameraScreen(
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Text(
-                        text = "Cámara Jark'a Yapu · ${municipality.displayName}",
+                        text = "Cámara Jark'a Yapu · $placeLabel",
                         style = MaterialTheme.typography.labelMedium,
                         color = BlancoPuro,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)

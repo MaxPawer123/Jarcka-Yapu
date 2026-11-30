@@ -1,0 +1,1803 @@
+{
+  "catalogVersion": 1,
+  "source": "INE Bolivia / Marco Geográfico Municipal y Provincial",
+  "departments": [
+    {
+      "id": "la_paz",
+      "code": "02",
+      "name": "La Paz",
+      "capitalName": "La Paz",
+      "provinces": [
+        {
+          "id": "lp_aroma",
+          "name": "Aroma",
+          "capitalName": "Sica Sica",
+          "ecologicalRegion": "Altiplano",
+          "defaultLatitude": -17.333,
+          "defaultLongitude": -67.733,
+          "defaultAltitudeMeters": 3925,
+          "municipalities": [
+            {
+              "id": "mun_lp_aroma_sica_sica",
+              "name": "Sica Sica",
+              "legacyMunicipalityCode": "SICA_SICA",
+              "latitude": -17.333,
+              "longitude": -67.733,
+              "altitudeMeters": 3925,
+              "ecologicalRegion": "Altiplano",
+              "communities": [
+                {
+                  "id": "com_lp_aroma_sica_sica_cabecera",
+                  "name": "Villa Aroma (Sica Sica)",
+                  "latitude": -17.333,
+                  "longitude": -67.733,
+                  "altitudeMeters": 3925,
+                  "coordinateSource": "CATALOG_MUNICIPAL"
+                },
+                {
+                  "id": "com_lp_aroma_sica_sica_panduro",
+                  "name": "Panduro",
+                  "latitude": null,
+                  "longitude": null,
+                  "altitudeMeters": 3980,
+                  "coordinateSource": "CATALOG_MUNICIPAL"
+                },
+                {
+                  "id": "com_lp_aroma_sica_sica_chijmuni",
+                  "name": "Chijmuni",
+                  "latitude": null,
+                  "longitude": null,
+                  "altitudeMeters": 3910,
+                  "coordinateSource": "CATALOG_MUNICIPAL"
+                },
+                {
+                  "id": "com_lp_aroma_sica_sica_ayamaya",
+                  "name": "Ayamaya",
+                  "latitude": null,
+                  "longitude": null,
+                  "altitudeMeters": 3940,
+                  "coordinateSource": "CATALOG_MUNICIPAL"
+                },
+                {
+                  "id": "com_lp_aroma_sica_sica_machacamarca",
+                  "name": "Machacamarca",
+                  "latitude": null,
+                  "longitude": null,
+                  "altitudeMeters": 3900,
+                  "coordinateSource": "CATALOG_MUNICIPAL"
+                }
+              ]
+            },
+            {
+              "id": "mun_lp_aroma_umala",
+              "name": "Umala",
+              "legacyMunicipalityCode": "UMALA",
+              "latitude": -17.375,
+              "longitude": -68.033,
+              "altitudeMeters": 3815,
+              "ecologicalRegion": "Altiplano",
+              "communities": [
+                {
+                  "id": "com_lp_aroma_umala_cabecera",
+                  "name": "Umala (Cabecera Municipal)",
+                  "latitude": -17.375,
+                  "longitude": -68.033,
+                  "altitudeMeters": 3815,
+                  "coordinateSource": "CATALOG_MUNICIPAL"
+                },
+                {
+                  "id": "com_lp_aroma_umala_canaviri",
+                  "name": "Cañaviri",
+                  "latitude": null,
+                  "longitude": null,
+                  "altitudeMeters": 3830,
+                  "coordinateSource": "CATALOG_MUNICIPAL"
+                },
+                {
+                  "id": "com_lp_aroma_umala_languita",
+                  "name": "San José de Llanga",
+                  "latitude": null,
+                  "longitude": null,
+                  "altitudeMeters": 3790,
+                  "coordinateSource": "CATALOG_MUNICIPAL"
+                }
+              ]
+            },
+            {
+              "id": "mun_lp_aroma_ayo_ayo",
+              "name": "Ayo Ayo",
+              "legacyMunicipalityCode": "AYO_AYO",
+              "latitude": -17.094,
+              "longitude": -68.008,
+              "altitudeMeters": 3860,
+              "ecologicalRegion": "Altiplano",
+              "communities": [
+                {
+                  "id": "com_lp_aroma_ayo_ayo_cabecera",
+                  "name": "Ayo Ayo (Cabecera Municipal)",
+                  "latitude": -17.094,
+                  "longitude": -68.008,
+                  "altitudeMeters": 3860,
+                  "coordinateSource": "CATALOG_MUNICIPAL"
+                },
+                {
+                  "id": "com_lp_aroma_ayo_ayo_collana_tolar",
+                  "name": "Collana Tolar",
+                  "latitude": null,
+                  "longitude": null,
+                  "altitudeMeters": 3870,
+                  "coordinateSource": "CATALOG_MUNICIPAL"
+                },
+                {
+                  "id": "com_lp_aroma_ayo_ayo_tupac_katari",
+                  "name": "Tupac Katari (Sullcavi)",
+                  "latitude": null,
+                  "longitude": null,
+                  "altitudeMeters": 3880,
+                  "coordinateSource": "CATALOG_MUNICIPAL"
+                }
+              ]
+            },
+            {
+              "id": "mun_lp_aroma_calamarca",
+              "name": "Calamarca",
+              "legacyMunicipalityCode": null,
+              "latitude": -16.906,
+              "longitude": -68.117,
+              "altitudeMeters": 3955,
+              "ecologicalRegion": "Altiplano",
+              "communities": [
+                {
+                  "id": "com_lp_aroma_calamarca_cabecera",
+                  "name": "Calamarca (Cabecera Municipal)",
+                  "latitude": -16.906,
+                  "longitude": -68.117,
+                  "altitudeMeters": 3955,
+                  "coordinateSource": "CATALOG_MUNICIPAL"
+                },
+                {
+                  "id": "com_lp_aroma_calamarca_vilaque",
+                  "name": "Vilaque",
+                  "latitude": null,
+                  "longitude": null,
+                  "altitudeMeters": 3940,
+                  "coordinateSource": "CATALOG_MUNICIPAL"
+                },
+                {
+                  "id": "com_lp_aroma_calamarca_ayo_ayo_chico",
+                  "name": "San Antonio de Senkata",
+                  "latitude": null,
+                  "longitude": null,
+                  "altitudeMeters": 3960,
+                  "coordinateSource": "CATALOG_MUNICIPAL"
+                }
+              ]
+            },
+            {
+              "id": "mun_lp_aroma_patacamaya",
+              "name": "Patacamaya",
+              "legacyMunicipalityCode": "PATACAMAYA",
+              "latitude": -17.236,
+              "longitude": -67.921,
+              "altitudeMeters": 3789,
+              "ecologicalRegion": "Altiplano",
+              "communities": [
+                {
+                  "id": "com_lp_aroma_patacamaya_cabecera",
+                  "name": "Patacamaya (Cabecera Municipal)",
+                  "latitude": -17.236,
+                  "longitude": -67.921,
+                  "altitudeMeters": 3789,
+                  "coordinateSource": "CATALOG_MUNICIPAL"
+                },
+                {
+                  "id": "com_lp_aroma_patacamaya_chiarumani",
+                  "name": "Chiarumani",
+                  "latitude": null,
+                  "longitude": null,
+                  "altitudeMeters": 3800,
+                  "coordinateSource": "CATALOG_MUNICIPAL"
+                },
+                {
+                  "id": "com_lp_aroma_patacamaya_viscachani",
+                  "name": "Viscachani",
+                  "latitude": null,
+                  "longitude": null,
+                  "altitudeMeters": 3825,
+                  "coordinateSource": "CATALOG_MUNICIPAL"
+                },
+                {
+                  "id": "com_lp_aroma_patacamaya_culta",
+                  "name": "Culta Arajllanga",
+                  "latitude": null,
+                  "longitude": null,
+                  "altitudeMeters": 3795,
+                  "coordinateSource": "CATALOG_MUNICIPAL"
+                }
+              ]
+            },
+            {
+              "id": "mun_lp_aroma_colquencha",
+              "name": "Colquencha",
+              "legacyMunicipalityCode": null,
+              "latitude": -16.925,
+              "longitude": -68.250,
+              "altitudeMeters": 3970,
+              "ecologicalRegion": "Altiplano",
+              "communities": [
+                {
+                  "id": "com_lp_aroma_colquencha_cabecera",
+                  "name": "Colquencha (Cabecera Municipal)",
+                  "latitude": -16.925,
+                  "longitude": -68.250,
+                  "altitudeMeters": 3970,
+                  "coordinateSource": "CATALOG_MUNICIPAL"
+                },
+                {
+                  "id": "com_lp_aroma_colquencha_marquirivi",
+                  "name": "Marquirivi",
+                  "latitude": null,
+                  "longitude": null,
+                  "altitudeMeters": 3950,
+                  "coordinateSource": "CATALOG_MUNICIPAL"
+                }
+              ]
+            },
+            {
+              "id": "mun_lp_aroma_collana",
+              "name": "Collana",
+              "legacyMunicipalityCode": null,
+              "latitude": -16.901,
+              "longitude": -68.285,
+              "altitudeMeters": 3960,
+              "ecologicalRegion": "Altiplano",
+              "communities": [
+                {
+                  "id": "com_lp_aroma_collana_cabecera",
+                  "name": "Collana (Cabecera Municipal)",
+                  "latitude": -16.901,
+                  "longitude": -68.285,
+                  "altitudeMeters": 3960,
+                  "coordinateSource": "CATALOG_MUNICIPAL"
+                },
+                {
+                  "id": "com_lp_aroma_collana_uncaliri",
+                  "name": "Uncallamaya",
+                  "latitude": null,
+                  "longitude": null,
+                  "altitudeMeters": 3955,
+                  "coordinateSource": "CATALOG_MUNICIPAL"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "lp_ingavi",
+          "name": "Ingavi",
+          "capitalName": "Viacha",
+          "ecologicalRegion": "Altiplano",
+          "defaultLatitude": -16.653,
+          "defaultLongitude": -68.302,
+          "defaultAltitudeMeters": 3870,
+          "municipalities": [
+            {
+              "id": "mun_lp_ingavi_viacha",
+              "name": "Viacha",
+              "legacyMunicipalityCode": null,
+              "latitude": -16.653,
+              "longitude": -68.302,
+              "altitudeMeters": 3870,
+              "ecologicalRegion": "Altiplano",
+              "communities": []
+            },
+            {
+              "id": "mun_lp_ingavi_guaqui",
+              "name": "Guaqui",
+              "legacyMunicipalityCode": null,
+              "latitude": -16.591,
+              "longitude": -68.856,
+              "altitudeMeters": 3816,
+              "ecologicalRegion": "Altiplano",
+              "communities": []
+            },
+            {
+              "id": "mun_lp_ingavi_tiahuanaco",
+              "name": "Tiahuanaco (Tiwanaku)",
+              "legacyMunicipalityCode": null,
+              "latitude": -16.554,
+              "longitude": -68.673,
+              "altitudeMeters": 3860,
+              "ecologicalRegion": "Altiplano",
+              "communities": []
+            },
+            {
+              "id": "mun_lp_ingavi_desaguadero",
+              "name": "Desaguadero",
+              "legacyMunicipalityCode": null,
+              "latitude": -16.565,
+              "longitude": -69.035,
+              "altitudeMeters": 3827,
+              "ecologicalRegion": "Altiplano",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "lp_omasuyos",
+          "name": "Omasuyos",
+          "capitalName": "Achacachi",
+          "ecologicalRegion": "Altiplano",
+          "defaultLatitude": -16.046,
+          "defaultLongitude": -68.685,
+          "defaultAltitudeMeters": 3854,
+          "municipalities": [
+            {
+              "id": "mun_lp_omasuyos_achacachi",
+              "name": "Achacachi",
+              "legacyMunicipalityCode": null,
+              "latitude": -16.046,
+              "longitude": -68.685,
+              "altitudeMeters": 3854,
+              "ecologicalRegion": "Altiplano",
+              "communities": []
+            },
+            {
+              "id": "mun_lp_omasuyos_ancoraimes",
+              "name": "Ancoraimes",
+              "legacyMunicipalityCode": null,
+              "latitude": -15.908,
+              "longitude": -68.898,
+              "altitudeMeters": 3890,
+              "ecologicalRegion": "Altiplano",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "lp_pacajes",
+          "name": "Pacajes",
+          "capitalName": "Coro Coro",
+          "ecologicalRegion": "Altiplano",
+          "defaultLatitude": -17.175,
+          "defaultLongitude": -68.449,
+          "defaultAltitudeMeters": 3980,
+          "municipalities": [
+            {
+              "id": "mun_lp_pacajes_corocoro",
+              "name": "Coro Coro",
+              "legacyMunicipalityCode": null,
+              "latitude": -17.175,
+              "longitude": -68.449,
+              "altitudeMeters": 3980,
+              "ecologicalRegion": "Altiplano",
+              "communities": []
+            },
+            {
+              "id": "mun_lp_pacajes_caquiaviri",
+              "name": "Caquiaviri",
+              "legacyMunicipalityCode": null,
+              "latitude": -17.022,
+              "longitude": -68.625,
+              "altitudeMeters": 3870,
+              "ecologicalRegion": "Altiplano",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "lp_loayza",
+          "name": "Loayza",
+          "capitalName": "Luribay",
+          "ecologicalRegion": "Valle",
+          "defaultLatitude": -17.064,
+          "defaultLongitude": -67.661,
+          "defaultAltitudeMeters": 2560,
+          "municipalities": [
+            {
+              "id": "mun_lp_loayza_luribay",
+              "name": "Luribay",
+              "legacyMunicipalityCode": null,
+              "latitude": -17.064,
+              "longitude": -67.661,
+              "altitudeMeters": 2560,
+              "ecologicalRegion": "Valle",
+              "communities": []
+            },
+            {
+              "id": "mun_lp_loayza_sapahaqui",
+              "name": "Sapahaqui",
+              "legacyMunicipalityCode": null,
+              "latitude": -16.866,
+              "longitude": -67.959,
+              "altitudeMeters": 3080,
+              "ecologicalRegion": "Valle",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "lp_nor_yungas",
+          "name": "Nor Yungas",
+          "capitalName": "Coroico",
+          "ecologicalRegion": "Yungas",
+          "defaultLatitude": -16.189,
+          "defaultLongitude": -67.727,
+          "defaultAltitudeMeters": 1750,
+          "municipalities": [
+            {
+              "id": "mun_lp_nor_yungas_coroico",
+              "name": "Coroico",
+              "legacyMunicipalityCode": null,
+              "latitude": -16.189,
+              "longitude": -67.727,
+              "altitudeMeters": 1750,
+              "ecologicalRegion": "Yungas",
+              "communities": []
+            },
+            {
+              "id": "mun_lp_nor_yungas_coripata",
+              "name": "Coripata",
+              "legacyMunicipalityCode": null,
+              "latitude": -16.307,
+              "longitude": -67.606,
+              "altitudeMeters": 1720,
+              "ecologicalRegion": "Yungas",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "lp_iturralde",
+          "name": "Abel Iturralde",
+          "capitalName": "Ixiamas",
+          "ecologicalRegion": "Llano / Amazonía",
+          "defaultLatitude": -13.767,
+          "defaultLongitude": -68.133,
+          "defaultAltitudeMeters": 280,
+          "municipalities": [
+            {
+              "id": "mun_lp_iturralde_ixiamas",
+              "name": "Ixiamas",
+              "legacyMunicipalityCode": null,
+              "latitude": -13.767,
+              "longitude": -68.133,
+              "altitudeMeters": 280,
+              "ecologicalRegion": "Llano / Amazonía",
+              "communities": []
+            },
+            {
+              "id": "mun_lp_iturralde_san_buenaventura",
+              "name": "San Buenaventura",
+              "legacyMunicipalityCode": null,
+              "latitude": -14.436,
+              "longitude": -67.539,
+              "altitudeMeters": 215,
+              "ecologicalRegion": "Llano / Amazonía",
+              "communities": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cochabamba",
+      "code": "03",
+      "name": "Cochabamba",
+      "capitalName": "Cochabamba",
+      "provinces": [
+        {
+          "id": "cb_quillacollo",
+          "name": "Quillacollo",
+          "capitalName": "Quillacollo",
+          "ecologicalRegion": "Valle",
+          "defaultLatitude": -17.392,
+          "defaultLongitude": -66.278,
+          "defaultAltitudeMeters": 2560,
+          "municipalities": [
+            {
+              "id": "mun_cb_quillacollo_quillacollo",
+              "name": "Quillacollo",
+              "legacyMunicipalityCode": null,
+              "latitude": -17.392,
+              "longitude": -66.278,
+              "altitudeMeters": 2560,
+              "ecologicalRegion": "Valle",
+              "communities": []
+            },
+            {
+              "id": "mun_cb_quillacollo_tiquipaya",
+              "name": "Tiquipaya",
+              "legacyMunicipalityCode": null,
+              "latitude": -17.338,
+              "longitude": -66.215,
+              "altitudeMeters": 2640,
+              "ecologicalRegion": "Valle",
+              "communities": []
+            },
+            {
+              "id": "mun_cb_quillacollo_sipe_sipe",
+              "name": "Sipe Sipe",
+              "legacyMunicipalityCode": null,
+              "latitude": -17.454,
+              "longitude": -66.357,
+              "altitudeMeters": 2530,
+              "ecologicalRegion": "Valle",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "cb_punata",
+          "name": "Punata",
+          "capitalName": "Punata",
+          "ecologicalRegion": "Valle",
+          "defaultLatitude": -17.542,
+          "defaultLongitude": -65.834,
+          "defaultAltitudeMeters": 2720,
+          "municipalities": [
+            {
+              "id": "mun_cb_punata_punata",
+              "name": "Punata",
+              "legacyMunicipalityCode": null,
+              "latitude": -17.542,
+              "longitude": -65.834,
+              "altitudeMeters": 2720,
+              "ecologicalRegion": "Valle",
+              "communities": []
+            },
+            {
+              "id": "mun_cb_punata_villa_rivero",
+              "name": "Villa Rivero",
+              "legacyMunicipalityCode": null,
+              "latitude": -17.619,
+              "longitude": -65.853,
+              "altitudeMeters": 2760,
+              "ecologicalRegion": "Valle",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "cb_chapare",
+          "name": "Chapare",
+          "capitalName": "Sacaba",
+          "ecologicalRegion": "Trópico / Llano",
+          "defaultLatitude": -16.974,
+          "defaultLongitude": -65.420,
+          "defaultAltitudeMeters": 310,
+          "municipalities": [
+            {
+              "id": "mun_cb_chapare_sacaba",
+              "name": "Sacaba",
+              "legacyMunicipalityCode": null,
+              "latitude": -17.398,
+              "longitude": -66.038,
+              "altitudeMeters": 2719,
+              "ecologicalRegion": "Valle",
+              "communities": []
+            },
+            {
+              "id": "mun_cb_chapare_colomi",
+              "name": "Colomi",
+              "legacyMunicipalityCode": null,
+              "latitude": -17.344,
+              "longitude": -65.870,
+              "altitudeMeters": 3290,
+              "ecologicalRegion": "Valle / Puna",
+              "communities": []
+            },
+            {
+              "id": "mun_cb_chapare_villa_tunari",
+              "name": "Villa Tunari",
+              "legacyMunicipalityCode": null,
+              "latitude": -16.974,
+              "longitude": -65.420,
+              "altitudeMeters": 310,
+              "ecologicalRegion": "Trópico / Llano",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "cb_campero",
+          "name": "Narciso Campero",
+          "capitalName": "Aiquile",
+          "ecologicalRegion": "Valle",
+          "defaultLatitude": -18.204,
+          "defaultLongitude": -65.181,
+          "defaultAltitudeMeters": 2250,
+          "municipalities": [
+            {
+              "id": "mun_cb_campero_aiquile",
+              "name": "Aiquile",
+              "legacyMunicipalityCode": null,
+              "latitude": -18.204,
+              "longitude": -65.181,
+              "altitudeMeters": 2250,
+              "ecologicalRegion": "Valle",
+              "communities": []
+            },
+            {
+              "id": "mun_cb_campero_omereque",
+              "name": "Omereque",
+              "legacyMunicipalityCode": null,
+              "latitude": -18.128,
+              "longitude": -64.790,
+              "altitudeMeters": 1610,
+              "ecologicalRegion": "Valle",
+              "communities": []
+            },
+            {
+              "id": "mun_cb_campero_pasorapa",
+              "name": "Pasorapa",
+              "legacyMunicipalityCode": null,
+              "latitude": -18.321,
+              "longitude": -64.677,
+              "altitudeMeters": 2360,
+              "ecologicalRegion": "Valle",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "cb_tapacari",
+          "name": "Tapacarí",
+          "capitalName": "Tapacarí",
+          "ecologicalRegion": "Altiplano",
+          "defaultLatitude": -17.512,
+          "defaultLongitude": -66.615,
+          "defaultAltitudeMeters": 3680,
+          "municipalities": [
+            {
+              "id": "mun_cb_tapacari_tapacari",
+              "name": "Tapacarí",
+              "legacyMunicipalityCode": null,
+              "latitude": -17.512,
+              "longitude": -66.615,
+              "altitudeMeters": 3680,
+              "ecologicalRegion": "Altiplano",
+              "communities": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "santa_cruz",
+      "code": "07",
+      "name": "Santa Cruz",
+      "capitalName": "Santa Cruz de la Sierra",
+      "provinces": [
+        {
+          "id": "sc_santistevan",
+          "name": "Obispo Santistevan",
+          "capitalName": "Montero",
+          "ecologicalRegion": "Llano",
+          "defaultLatitude": -17.339,
+          "defaultLongitude": -63.250,
+          "defaultAltitudeMeters": 300,
+          "municipalities": [
+            {
+              "id": "mun_sc_santistevan_montero",
+              "name": "Montero",
+              "legacyMunicipalityCode": null,
+              "latitude": -17.339,
+              "longitude": -63.250,
+              "altitudeMeters": 300,
+              "ecologicalRegion": "Llano",
+              "communities": []
+            },
+            {
+              "id": "mun_sc_santistevan_saavedra",
+              "name": "General Saavedra",
+              "legacyMunicipalityCode": null,
+              "latitude": -17.226,
+              "longitude": -63.214,
+              "altitudeMeters": 295,
+              "ecologicalRegion": "Llano",
+              "communities": []
+            },
+            {
+              "id": "mun_sc_santistevan_mineros",
+              "name": "Mineros",
+              "legacyMunicipalityCode": null,
+              "latitude": -17.119,
+              "longitude": -63.231,
+              "altitudeMeters": 270,
+              "ecologicalRegion": "Llano",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "sc_andres_ibanez",
+          "name": "Andrés Ibáñez",
+          "capitalName": "Santa Cruz de la Sierra",
+          "ecologicalRegion": "Llano",
+          "defaultLatitude": -17.783,
+          "defaultLongitude": -63.182,
+          "defaultAltitudeMeters": 416,
+          "municipalities": [
+            {
+              "id": "mun_sc_ibanez_santa_cruz",
+              "name": "Santa Cruz de la Sierra",
+              "legacyMunicipalityCode": null,
+              "latitude": -17.783,
+              "longitude": -63.182,
+              "altitudeMeters": 416,
+              "ecologicalRegion": "Llano",
+              "communities": []
+            },
+            {
+              "id": "mun_sc_ibanez_cotoca",
+              "name": "Cotoca",
+              "legacyMunicipalityCode": null,
+              "latitude": -17.754,
+              "longitude": -62.996,
+              "altitudeMeters": 370,
+              "ecologicalRegion": "Llano",
+              "communities": []
+            },
+            {
+              "id": "mun_sc_ibanez_el_torno",
+              "name": "El Torno",
+              "legacyMunicipalityCode": null,
+              "latitude": -17.994,
+              "longitude": -63.384,
+              "altitudeMeters": 530,
+              "ecologicalRegion": "Llano / Pie de Monte",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "sc_ichilo",
+          "name": "Ichilo",
+          "capitalName": "Buena Vista",
+          "ecologicalRegion": "Llano",
+          "defaultLatitude": -17.403,
+          "defaultLongitude": -63.884,
+          "defaultAltitudeMeters": 320,
+          "municipalities": [
+            {
+              "id": "mun_sc_ichilo_buena_vista",
+              "name": "Buena Vista",
+              "legacyMunicipalityCode": null,
+              "latitude": -17.459,
+              "longitude": -63.661,
+              "altitudeMeters": 380,
+              "ecologicalRegion": "Llano",
+              "communities": []
+            },
+            {
+              "id": "mun_sc_ichilo_san_carlos",
+              "name": "San Carlos",
+              "legacyMunicipalityCode": null,
+              "latitude": -17.403,
+              "longitude": -63.733,
+              "altitudeMeters": 340,
+              "ecologicalRegion": "Llano",
+              "communities": []
+            },
+            {
+              "id": "mun_sc_ichilo_yapacani",
+              "name": "Yapacaní",
+              "legacyMunicipalityCode": null,
+              "latitude": -17.403,
+              "longitude": -63.884,
+              "altitudeMeters": 300,
+              "ecologicalRegion": "Llano",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "sc_vallegrande",
+          "name": "Vallegrande",
+          "capitalName": "Vallegrande",
+          "ecologicalRegion": "Valle",
+          "defaultLatitude": -18.489,
+          "defaultLongitude": -64.106,
+          "defaultAltitudeMeters": 2030,
+          "municipalities": [
+            {
+              "id": "mun_sc_vallegrande_vallegrande",
+              "name": "Vallegrande",
+              "legacyMunicipalityCode": null,
+              "latitude": -18.489,
+              "longitude": -64.106,
+              "altitudeMeters": 2030,
+              "ecologicalRegion": "Valle",
+              "communities": []
+            },
+            {
+              "id": "mun_sc_vallegrande_trigal",
+              "name": "El Trigal",
+              "legacyMunicipalityCode": null,
+              "latitude": -18.303,
+              "longitude": -64.150,
+              "altitudeMeters": 1650,
+              "ecologicalRegion": "Valle",
+              "communities": []
+            },
+            {
+              "id": "mun_sc_vallegrande_moro_moro",
+              "name": "Moro Moro",
+              "legacyMunicipalityCode": null,
+              "latitude": -18.363,
+              "longitude": -64.294,
+              "altitudeMeters": 2520,
+              "ecologicalRegion": "Valle",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "sc_chiquitos",
+          "name": "Chiquitos",
+          "capitalName": "San José de Chiquitos",
+          "ecologicalRegion": "Chiquitania / Llano",
+          "defaultLatitude": -17.845,
+          "defaultLongitude": -60.742,
+          "defaultAltitudeMeters": 290,
+          "municipalities": [
+            {
+              "id": "mun_sc_chiquitos_san_jose",
+              "name": "San José de Chiquitos",
+              "legacyMunicipalityCode": null,
+              "latitude": -17.845,
+              "longitude": -60.742,
+              "altitudeMeters": 290,
+              "ecologicalRegion": "Chiquitania / Llano",
+              "communities": []
+            },
+            {
+              "id": "mun_sc_chiquitos_pailon",
+              "name": "Pailón",
+              "legacyMunicipalityCode": null,
+              "latitude": -17.660,
+              "longitude": -62.720,
+              "altitudeMeters": 300,
+              "ecologicalRegion": "Llano",
+              "communities": []
+            },
+            {
+              "id": "mun_sc_chiquitos_robore",
+              "name": "Roboré",
+              "legacyMunicipalityCode": null,
+              "latitude": -18.334,
+              "longitude": -59.761,
+              "altitudeMeters": 265,
+              "ecologicalRegion": "Chiquitania / Llano",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "sc_cordillera",
+          "name": "Cordillera",
+          "capitalName": "Lagunillas",
+          "ecologicalRegion": "Chaco",
+          "defaultLatitude": -20.038,
+          "defaultLongitude": -63.518,
+          "defaultAltitudeMeters": 810,
+          "municipalities": [
+            {
+              "id": "mun_sc_cordillera_camiri",
+              "name": "Camiri",
+              "legacyMunicipalityCode": null,
+              "latitude": -20.038,
+              "longitude": -63.518,
+              "altitudeMeters": 810,
+              "ecologicalRegion": "Chaco",
+              "communities": []
+            },
+            {
+              "id": "mun_sc_cordillera_charagua",
+              "name": "Charagua",
+              "legacyMunicipalityCode": null,
+              "latitude": -19.791,
+              "longitude": -63.199,
+              "altitudeMeters": 785,
+              "ecologicalRegion": "Chaco",
+              "communities": []
+            },
+            {
+              "id": "mun_sc_cordillera_cabezas",
+              "name": "Cabezas",
+              "legacyMunicipalityCode": null,
+              "latitude": -18.786,
+              "longitude": -63.317,
+              "altitudeMeters": 470,
+              "ecologicalRegion": "Chaco",
+              "communities": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "oruro",
+      "code": "04",
+      "name": "Oruro",
+      "capitalName": "Oruro",
+      "provinces": [
+        {
+          "id": "or_cercado",
+          "name": "Cercado",
+          "capitalName": "Oruro",
+          "ecologicalRegion": "Altiplano",
+          "defaultLatitude": -17.964,
+          "defaultLongitude": -67.106,
+          "defaultAltitudeMeters": 3735,
+          "municipalities": [
+            {
+              "id": "mun_or_cercado_oruro",
+              "name": "Oruro",
+              "legacyMunicipalityCode": null,
+              "latitude": -17.964,
+              "longitude": -67.106,
+              "altitudeMeters": 3735,
+              "ecologicalRegion": "Altiplano",
+              "communities": []
+            },
+            {
+              "id": "mun_or_cercado_caracollo",
+              "name": "Caracollo",
+              "legacyMunicipalityCode": null,
+              "latitude": -17.638,
+              "longitude": -67.216,
+              "altitudeMeters": 3780,
+              "ecologicalRegion": "Altiplano",
+              "communities": []
+            },
+            {
+              "id": "mun_or_cercado_soracachi",
+              "name": "Soracachi",
+              "legacyMunicipalityCode": null,
+              "latitude": -17.784,
+              "longitude": -66.968,
+              "altitudeMeters": 3850,
+              "ecologicalRegion": "Altiplano",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "or_avaroa",
+          "name": "Eduardo Avaroa",
+          "capitalName": "Challapata",
+          "ecologicalRegion": "Altiplano",
+          "defaultLatitude": -18.902,
+          "defaultLongitude": -66.770,
+          "defaultAltitudeMeters": 3718,
+          "municipalities": [
+            {
+              "id": "mun_or_avaroa_challapata",
+              "name": "Challapata",
+              "legacyMunicipalityCode": null,
+              "latitude": -18.902,
+              "longitude": -66.770,
+              "altitudeMeters": 3718,
+              "ecologicalRegion": "Altiplano",
+              "communities": []
+            },
+            {
+              "id": "mun_or_avaroa_quillacas",
+              "name": "Santuario de Quillacas",
+              "legacyMunicipalityCode": null,
+              "latitude": -19.233,
+              "longitude": -66.933,
+              "altitudeMeters": 3725,
+              "ecologicalRegion": "Altiplano",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "or_cabrera",
+          "name": "Ladislao Cabrera",
+          "capitalName": "Salinas de Garci Mendoza",
+          "ecologicalRegion": "Altiplano",
+          "defaultLatitude": -19.636,
+          "defaultLongitude": -67.674,
+          "defaultAltitudeMeters": 3732,
+          "municipalities": [
+            {
+              "id": "mun_or_cabrera_salinas",
+              "name": "Salinas de Garci Mendoza",
+              "legacyMunicipalityCode": null,
+              "latitude": -19.636,
+              "longitude": -67.674,
+              "altitudeMeters": 3732,
+              "ecologicalRegion": "Altiplano",
+              "communities": []
+            },
+            {
+              "id": "mun_or_cabrera_pampa_aullagas",
+              "name": "Pampa Aullagas",
+              "legacyMunicipalityCode": null,
+              "latitude": -19.167,
+              "longitude": -67.083,
+              "altitudeMeters": 3705,
+              "ecologicalRegion": "Altiplano",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "or_sajama",
+          "name": "Sajama",
+          "capitalName": "Curahuara de Carangas",
+          "ecologicalRegion": "Altiplano",
+          "defaultLatitude": -17.868,
+          "defaultLongitude": -68.404,
+          "defaultAltitudeMeters": 3900,
+          "municipalities": [
+            {
+              "id": "mun_or_sajama_curahuara",
+              "name": "Curahuara de Carangas",
+              "legacyMunicipalityCode": null,
+              "latitude": -17.868,
+              "longitude": -68.404,
+              "altitudeMeters": 3900,
+              "ecologicalRegion": "Altiplano",
+              "communities": []
+            },
+            {
+              "id": "mun_or_sajama_turco",
+              "name": "Turco",
+              "legacyMunicipalityCode": null,
+              "latitude": -18.191,
+              "longitude": -68.221,
+              "altitudeMeters": 3860,
+              "ecologicalRegion": "Altiplano",
+              "communities": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "potosi",
+      "code": "05",
+      "name": "Potosí",
+      "capitalName": "Potosí",
+      "provinces": [
+        {
+          "id": "pt_tomas_frias",
+          "name": "Tomás Frías",
+          "capitalName": "Potosí",
+          "ecologicalRegion": "Altiplano",
+          "defaultLatitude": -19.583,
+          "defaultLongitude": -65.753,
+          "defaultAltitudeMeters": 3900,
+          "municipalities": [
+            {
+              "id": "mun_pt_frias_potosi",
+              "name": "Potosí",
+              "legacyMunicipalityCode": null,
+              "latitude": -19.583,
+              "longitude": -65.753,
+              "altitudeMeters": 3900,
+              "ecologicalRegion": "Altiplano",
+              "communities": []
+            },
+            {
+              "id": "mun_pt_frias_tinguipaya",
+              "name": "Tinguipaya",
+              "legacyMunicipalityCode": null,
+              "latitude": -19.222,
+              "longitude": -65.817,
+              "altitudeMeters": 3180,
+              "ecologicalRegion": "Altiplano / Cabecera",
+              "communities": []
+            },
+            {
+              "id": "mun_pt_frias_yocalla",
+              "name": "Yocalla",
+              "legacyMunicipalityCode": null,
+              "latitude": -19.389,
+              "longitude": -65.915,
+              "altitudeMeters": 3430,
+              "ecologicalRegion": "Altiplano / Cabecera",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "pt_quijarro",
+          "name": "Antonio Quijarro",
+          "capitalName": "Uyuni",
+          "ecologicalRegion": "Altiplano",
+          "defaultLatitude": -20.460,
+          "defaultLongitude": -66.825,
+          "defaultAltitudeMeters": 3670,
+          "municipalities": [
+            {
+              "id": "mun_pt_quijarro_uyuni",
+              "name": "Uyuni",
+              "legacyMunicipalityCode": null,
+              "latitude": -20.460,
+              "longitude": -66.825,
+              "altitudeMeters": 3670,
+              "ecologicalRegion": "Altiplano",
+              "communities": []
+            },
+            {
+              "id": "mun_pt_quijarro_tomave",
+              "name": "Tomave",
+              "legacyMunicipalityCode": null,
+              "latitude": -20.233,
+              "longitude": -66.467,
+              "altitudeMeters": 3890,
+              "ecologicalRegion": "Altiplano",
+              "communities": []
+            },
+            {
+              "id": "mun_pt_quijarro_porco",
+              "name": "Porco",
+              "legacyMunicipalityCode": null,
+              "latitude": -19.776,
+              "longitude": -65.996,
+              "altitudeMeters": 4090,
+              "ecologicalRegion": "Altiplano",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "pt_chayanta",
+          "name": "Chayanta",
+          "capitalName": "Colquechaca",
+          "ecologicalRegion": "Altiplano",
+          "defaultLatitude": -18.700,
+          "defaultLongitude": -66.004,
+          "defaultAltitudeMeters": 3750,
+          "municipalities": [
+            {
+              "id": "mun_pt_chayanta_colquechaca",
+              "name": "Colquechaca",
+              "legacyMunicipalityCode": null,
+              "latitude": -18.700,
+              "longitude": -66.004,
+              "altitudeMeters": 3750,
+              "ecologicalRegion": "Altiplano",
+              "communities": []
+            },
+            {
+              "id": "mun_pt_chayanta_ravelo",
+              "name": "Ravelo",
+              "legacyMunicipalityCode": null,
+              "latitude": -18.806,
+              "longitude": -65.512,
+              "altitudeMeters": 3220,
+              "ecologicalRegion": "Altiplano / Cabecera",
+              "communities": []
+            },
+            {
+              "id": "mun_pt_chayanta_ocuri",
+              "name": "Ocurí",
+              "legacyMunicipalityCode": null,
+              "latitude": -18.854,
+              "longitude": -65.792,
+              "altitudeMeters": 4010,
+              "ecologicalRegion": "Altiplano",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "pt_nor_chichas",
+          "name": "Nor Chichas",
+          "capitalName": "Cotagaita",
+          "ecologicalRegion": "Valle",
+          "defaultLatitude": -20.818,
+          "defaultLongitude": -65.657,
+          "defaultAltitudeMeters": 2620,
+          "municipalities": [
+            {
+              "id": "mun_pt_nor_chichas_cotagaita",
+              "name": "Cotagaita",
+              "legacyMunicipalityCode": null,
+              "latitude": -20.818,
+              "longitude": -65.657,
+              "altitudeMeters": 2620,
+              "ecologicalRegion": "Valle",
+              "communities": []
+            },
+            {
+              "id": "mun_pt_nor_chichas_vitichi",
+              "name": "Vitichi",
+              "legacyMunicipalityCode": null,
+              "latitude": -20.194,
+              "longitude": -65.497,
+              "altitudeMeters": 2980,
+              "ecologicalRegion": "Valle",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "pt_sud_lipez",
+          "name": "Sud Lípez",
+          "capitalName": "San Pablo de Lípez",
+          "ecologicalRegion": "Altiplano",
+          "defaultLatitude": -21.682,
+          "defaultLongitude": -66.625,
+          "defaultAltitudeMeters": 4200,
+          "municipalities": [
+            {
+              "id": "mun_pt_sud_lipez_san_pablo",
+              "name": "San Pablo de Lípez",
+              "legacyMunicipalityCode": null,
+              "latitude": -21.682,
+              "longitude": -66.625,
+              "altitudeMeters": 4200,
+              "ecologicalRegion": "Altiplano",
+              "communities": []
+            },
+            {
+              "id": "mun_pt_sud_lipez_mojinete",
+              "name": "Mojinete",
+              "legacyMunicipalityCode": null,
+              "latitude": -21.667,
+              "longitude": -66.233,
+              "altitudeMeters": 3770,
+              "ecologicalRegion": "Altiplano",
+              "communities": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chuquisaca",
+      "code": "01",
+      "name": "Chuquisaca",
+      "capitalName": "Sucre",
+      "provinces": [
+        {
+          "id": "ch_oropeza",
+          "name": "Oropeza",
+          "capitalName": "Sucre",
+          "ecologicalRegion": "Valle",
+          "defaultLatitude": -19.019,
+          "defaultLongitude": -65.262,
+          "defaultAltitudeMeters": 2790,
+          "municipalities": [
+            {
+              "id": "mun_ch_oropeza_sucre",
+              "name": "Sucre",
+              "legacyMunicipalityCode": null,
+              "latitude": -19.019,
+              "longitude": -65.262,
+              "altitudeMeters": 2790,
+              "ecologicalRegion": "Valle",
+              "communities": []
+            },
+            {
+              "id": "mun_ch_oropeza_yotala",
+              "name": "Yotala",
+              "legacyMunicipalityCode": null,
+              "latitude": -19.160,
+              "longitude": -65.264,
+              "altitudeMeters": 2520,
+              "ecologicalRegion": "Valle",
+              "communities": []
+            },
+            {
+              "id": "mun_ch_oropeza_poroma",
+              "name": "Poroma",
+              "legacyMunicipalityCode": null,
+              "latitude": -18.523,
+              "longitude": -65.432,
+              "altitudeMeters": 2920,
+              "ecologicalRegion": "Valle",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "ch_nor_cinti",
+          "name": "Nor Cinti",
+          "capitalName": "Camargo",
+          "ecologicalRegion": "Valle",
+          "defaultLatitude": -20.640,
+          "defaultLongitude": -65.209,
+          "defaultAltitudeMeters": 2406,
+          "municipalities": [
+            {
+              "id": "mun_ch_nor_cinti_camargo",
+              "name": "Camargo",
+              "legacyMunicipalityCode": null,
+              "latitude": -20.640,
+              "longitude": -65.209,
+              "altitudeMeters": 2406,
+              "ecologicalRegion": "Valle",
+              "communities": []
+            },
+            {
+              "id": "mun_ch_nor_cinti_san_lucas",
+              "name": "San Lucas",
+              "legacyMunicipalityCode": null,
+              "latitude": -20.104,
+              "longitude": -65.134,
+              "altitudeMeters": 3040,
+              "ecologicalRegion": "Valle / Puna",
+              "communities": []
+            },
+            {
+              "id": "mun_ch_nor_cinti_incahuasi",
+              "name": "Incahuasi",
+              "legacyMunicipalityCode": null,
+              "latitude": -20.684,
+              "longitude": -64.948,
+              "altitudeMeters": 2930,
+              "ecologicalRegion": "Valle",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "ch_tomina",
+          "name": "Tomina",
+          "capitalName": "Padilla",
+          "ecologicalRegion": "Valle",
+          "defaultLatitude": -19.308,
+          "defaultLongitude": -64.303,
+          "defaultAltitudeMeters": 2100,
+          "municipalities": [
+            {
+              "id": "mun_ch_tomina_padilla",
+              "name": "Padilla",
+              "legacyMunicipalityCode": null,
+              "latitude": -19.308,
+              "longitude": -64.303,
+              "altitudeMeters": 2100,
+              "ecologicalRegion": "Valle",
+              "communities": []
+            },
+            {
+              "id": "mun_ch_tomina_sopachuy",
+              "name": "Sopachuy",
+              "legacyMunicipalityCode": null,
+              "latitude": -19.485,
+              "longitude": -64.467,
+              "altitudeMeters": 2140,
+              "ecologicalRegion": "Valle",
+              "communities": []
+            },
+            {
+              "id": "mun_ch_tomina_villa_alcala",
+              "name": "Villa Alcalá",
+              "legacyMunicipalityCode": null,
+              "latitude": -19.365,
+              "longitude": -64.426,
+              "altitudeMeters": 2070,
+              "ecologicalRegion": "Valle",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "ch_luis_calvo",
+          "name": "Luis Calvo",
+          "capitalName": "Villa Vaca Guzmán (Muyupampa)",
+          "ecologicalRegion": "Chaco",
+          "defaultLatitude": -19.894,
+          "defaultLongitude": -63.752,
+          "defaultAltitudeMeters": 850,
+          "municipalities": [
+            {
+              "id": "mun_ch_calvo_muyupampa",
+              "name": "Villa Vaca Guzmán (Muyupampa)",
+              "legacyMunicipalityCode": null,
+              "latitude": -19.894,
+              "longitude": -63.752,
+              "altitudeMeters": 850,
+              "ecologicalRegion": "Chaco",
+              "communities": []
+            },
+            {
+              "id": "mun_ch_calvo_huacaya",
+              "name": "Huacaya",
+              "legacyMunicipalityCode": null,
+              "latitude": -20.733,
+              "longitude": -63.700,
+              "altitudeMeters": 960,
+              "ecologicalRegion": "Chaco",
+              "communities": []
+            },
+            {
+              "id": "mun_ch_calvo_machareti",
+              "name": "Macharetí",
+              "legacyMunicipalityCode": null,
+              "latitude": -20.806,
+              "longitude": -63.362,
+              "altitudeMeters": 680,
+              "ecologicalRegion": "Chaco",
+              "communities": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tarija",
+      "code": "06",
+      "name": "Tarija",
+      "capitalName": "Tarija",
+      "provinces": [
+        {
+          "id": "tj_cercado",
+          "name": "Cercado",
+          "capitalName": "Tarija",
+          "ecologicalRegion": "Valle",
+          "defaultLatitude": -21.535,
+          "defaultLongitude": -64.729,
+          "defaultAltitudeMeters": 1854,
+          "municipalities": [
+            {
+              "id": "mun_tj_cercado_tarija",
+              "name": "Tarija",
+              "legacyMunicipalityCode": null,
+              "latitude": -21.535,
+              "longitude": -64.729,
+              "altitudeMeters": 1854,
+              "ecologicalRegion": "Valle",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "tj_aviles",
+          "name": "José María Avilés",
+          "capitalName": "Uriondo",
+          "ecologicalRegion": "Valle",
+          "defaultLatitude": -21.696,
+          "defaultLongitude": -64.656,
+          "defaultAltitudeMeters": 1715,
+          "municipalities": [
+            {
+              "id": "mun_tj_aviles_uriondo",
+              "name": "Uriondo (Valle de la Concepción)",
+              "legacyMunicipalityCode": null,
+              "latitude": -21.696,
+              "longitude": -64.656,
+              "altitudeMeters": 1715,
+              "ecologicalRegion": "Valle",
+              "communities": []
+            },
+            {
+              "id": "mun_tj_aviles_yunchara",
+              "name": "Yunchará",
+              "legacyMunicipalityCode": null,
+              "latitude": -21.816,
+              "longitude": -65.017,
+              "altitudeMeters": 3510,
+              "ecologicalRegion": "Zona Alta / Altiplano Sur",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "tj_arce",
+          "name": "Aniceto Arce",
+          "capitalName": "Padcaya",
+          "ecologicalRegion": "Valle / Subandino",
+          "defaultLatitude": -22.732,
+          "defaultLongitude": -64.337,
+          "defaultAltitudeMeters": 420,
+          "municipalities": [
+            {
+              "id": "mun_tj_arce_padcaya",
+              "name": "Padcaya",
+              "legacyMunicipalityCode": null,
+              "latitude": -21.883,
+              "longitude": -64.716,
+              "altitudeMeters": 2030,
+              "ecologicalRegion": "Valle",
+              "communities": []
+            },
+            {
+              "id": "mun_tj_arce_bermejo",
+              "name": "Bermejo",
+              "legacyMunicipalityCode": null,
+              "latitude": -22.732,
+              "longitude": -64.337,
+              "altitudeMeters": 420,
+              "ecologicalRegion": "Llano / Subtropical",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "tj_gran_chaco",
+          "name": "Gran Chaco",
+          "capitalName": "Yacuiba",
+          "ecologicalRegion": "Chaco",
+          "defaultLatitude": -22.016,
+          "defaultLongitude": -63.677,
+          "defaultAltitudeMeters": 620,
+          "municipalities": [
+            {
+              "id": "mun_tj_chaco_yacuiba",
+              "name": "Yacuiba",
+              "legacyMunicipalityCode": null,
+              "latitude": -22.016,
+              "longitude": -63.677,
+              "altitudeMeters": 620,
+              "ecologicalRegion": "Chaco",
+              "communities": []
+            },
+            {
+              "id": "mun_tj_chaco_villamontes",
+              "name": "Villa Montes",
+              "legacyMunicipalityCode": null,
+              "latitude": -21.263,
+              "longitude": -63.469,
+              "altitudeMeters": 395,
+              "ecologicalRegion": "Chaco",
+              "communities": []
+            },
+            {
+              "id": "mun_tj_chaco_carapari",
+              "name": "Caraparí",
+              "legacyMunicipalityCode": null,
+              "latitude": -21.825,
+              "longitude": -63.743,
+              "altitudeMeters": 860,
+              "ecologicalRegion": "Chaco",
+              "communities": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "beni",
+      "code": "08",
+      "name": "Beni",
+      "capitalName": "Trinidad",
+      "provinces": [
+        {
+          "id": "bn_cercado",
+          "name": "Cercado",
+          "capitalName": "Trinidad",
+          "ecologicalRegion": "Llano / Amazonía",
+          "defaultLatitude": -14.833,
+          "defaultLongitude": -64.900,
+          "defaultAltitudeMeters": 155,
+          "municipalities": [
+            {
+              "id": "mun_bn_cercado_trinidad",
+              "name": "Trinidad",
+              "legacyMunicipalityCode": null,
+              "latitude": -14.833,
+              "longitude": -64.900,
+              "altitudeMeters": 155,
+              "ecologicalRegion": "Llano / Amazonía",
+              "communities": []
+            },
+            {
+              "id": "mun_bn_cercado_san_javier",
+              "name": "San Javier",
+              "legacyMunicipalityCode": null,
+              "latitude": -14.616,
+              "longitude": -64.883,
+              "altitudeMeters": 150,
+              "ecologicalRegion": "Llano / Amazonía",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "bn_ballivian",
+          "name": "José Ballivián",
+          "capitalName": "Reyes",
+          "ecologicalRegion": "Llano / Amazonía",
+          "defaultLatitude": -14.296,
+          "defaultLongitude": -67.335,
+          "defaultAltitudeMeters": 200,
+          "municipalities": [
+            {
+              "id": "mun_bn_ballivian_reyes",
+              "name": "Reyes",
+              "legacyMunicipalityCode": null,
+              "latitude": -14.296,
+              "longitude": -67.335,
+              "altitudeMeters": 200,
+              "ecologicalRegion": "Llano / Amazonía",
+              "communities": []
+            },
+            {
+              "id": "mun_bn_ballivian_san_borja",
+              "name": "San Borja",
+              "legacyMunicipalityCode": null,
+              "latitude": -14.858,
+              "longitude": -66.747,
+              "altitudeMeters": 197,
+              "ecologicalRegion": "Llano / Amazonía",
+              "communities": []
+            },
+            {
+              "id": "mun_bn_ballivian_rurrenabaque",
+              "name": "Rurrenabaque",
+              "legacyMunicipalityCode": null,
+              "latitude": -14.442,
+              "longitude": -67.528,
+              "altitudeMeters": 225,
+              "ecologicalRegion": "Llano / Amazonía",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "bn_vaca_diez",
+          "name": "Vaca Díez",
+          "capitalName": "Riberalta",
+          "ecologicalRegion": "Amazonía",
+          "defaultLatitude": -11.006,
+          "defaultLongitude": -66.063,
+          "defaultAltitudeMeters": 135,
+          "municipalities": [
+            {
+              "id": "mun_bn_vaca_diez_riberalta",
+              "name": "Riberalta",
+              "legacyMunicipalityCode": null,
+              "latitude": -11.006,
+              "longitude": -66.063,
+              "altitudeMeters": 135,
+              "ecologicalRegion": "Amazonía",
+              "communities": []
+            },
+            {
+              "id": "mun_bn_vaca_diez_guayaramerin",
+              "name": "Guayaramerín",
+              "legacyMunicipalityCode": null,
+              "latitude": -10.826,
+              "longitude": -65.356,
+              "altitudeMeters": 128,
+              "ecologicalRegion": "Amazonía",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "bn_moxos",
+          "name": "Moxos",
+          "capitalName": "San Ignacio de Moxos",
+          "ecologicalRegion": "Llano / Amazonía",
+          "defaultLatitude": -14.996,
+          "defaultLongitude": -65.640,
+          "defaultAltitudeMeters": 160,
+          "municipalities": [
+            {
+              "id": "mun_bn_moxos_san_ignacio",
+              "name": "San Ignacio de Moxos",
+              "legacyMunicipalityCode": null,
+              "latitude": -14.996,
+              "longitude": -65.640,
+              "altitudeMeters": 160,
+              "ecologicalRegion": "Llano / Amazonía",
+              "communities": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pando",
+      "code": "09",
+      "name": "Pando",
+      "capitalName": "Cobija",
+      "provinces": [
+        {
+          "id": "pd_nicolas_suarez",
+          "name": "Nicolás Suárez",
+          "capitalName": "Cobija",
+          "ecologicalRegion": "Amazonía",
+          "defaultLatitude": -11.026,
+          "defaultLongitude": -68.769,
+          "defaultAltitudeMeters": 235,
+          "municipalities": [
+            {
+              "id": "mun_pd_suarez_cobija",
+              "name": "Cobija",
+              "legacyMunicipalityCode": null,
+              "latitude": -11.026,
+              "longitude": -68.769,
+              "altitudeMeters": 235,
+              "ecologicalRegion": "Amazonía",
+              "communities": []
+            },
+            {
+              "id": "mun_pd_suarez_porvenir",
+              "name": "Porvenir",
+              "legacyMunicipalityCode": null,
+              "latitude": -11.241,
+              "longitude": -68.704,
+              "altitudeMeters": 220,
+              "ecologicalRegion": "Amazonía",
+              "communities": []
+            },
+            {
+              "id": "mun_pd_suarez_bella_flor",
+              "name": "Bella Flor",
+              "legacyMunicipalityCode": null,
+              "latitude": -11.200,
+              "longitude": -67.633,
+              "altitudeMeters": 190,
+              "ecologicalRegion": "Amazonía",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "pd_manuripi",
+          "name": "Manuripi",
+          "capitalName": "Puerto Rico",
+          "ecologicalRegion": "Amazonía",
+          "defaultLatitude": -11.103,
+          "defaultLongitude": -67.552,
+          "defaultAltitudeMeters": 185,
+          "municipalities": [
+            {
+              "id": "mun_pd_manuripi_puerto_rico",
+              "name": "Puerto Rico",
+              "legacyMunicipalityCode": null,
+              "latitude": -11.103,
+              "longitude": -67.552,
+              "altitudeMeters": 185,
+              "ecologicalRegion": "Amazonía",
+              "communities": []
+            },
+            {
+              "id": "mun_pd_manuripi_filadelfia",
+              "name": "Filadelfia",
+              "legacyMunicipalityCode": null,
+              "latitude": -11.334,
+              "longitude": -68.767,
+              "altitudeMeters": 230,
+              "ecologicalRegion": "Amazonía",
+              "communities": []
+            }
+          ]
+        },
+        {
+          "id": "pd_madre_de_dios",
+          "name": "Madre de Dios",
+          "capitalName": "Puerto Gonzalo Moreno",
+          "ecologicalRegion": "Amazonía",
+          "defaultLatitude": -11.083,
+          "defaultLongitude": -66.167,
+          "defaultAltitudeMeters": 150,
+          "municipalities": [
+            {
+              "id": "mun_pd_madre_dios_gonzalo_moreno",
+              "name": "Puerto Gonzalo Moreno",
+              "legacyMunicipalityCode": null,
+              "latitude": -11.083,
+              "longitude": -66.167,
+              "altitudeMeters": 150,
+              "ecologicalRegion": "Amazonía",
+              "communities": []
+            },
+            {
+              "id": "mun_pd_madre_dios_sena",
+              "name": "Sena",
+              "legacyMunicipalityCode": null,
+              "latitude": -11.466,
+              "longitude": -67.250,
+              "altitudeMeters": 175,
+              "ecologicalRegion": "Amazonía",
+              "communities": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

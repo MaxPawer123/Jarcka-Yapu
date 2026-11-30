@@ -46,10 +46,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.model.AgriculturalLocation
 import com.example.model.CostEntryEntity
 import com.example.model.Municipality
 import com.example.model.SavedDiagnosisEntity
 import com.example.model.UrgencyLevel
+import com.example.ui.components.ActiveLocationBanner
 import com.example.ui.components.ExpenseEntryDialog
 import com.example.ui.components.UrgencyPill
 import com.example.ui.theme.AzulCieloNasa
@@ -83,7 +85,9 @@ fun NotebookScreen(
         laborDailyRateBs: Double,
         notes: String
     ) -> Unit,
-    onDeleteCostEntry: (Long) -> Unit
+    onDeleteCostEntry: (Long) -> Unit,
+    activeLocation: AgriculturalLocation? = null,
+    onChangeLocation: () -> Unit = {}
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var showAddExpenseDialog by remember { mutableStateOf(false) }
@@ -97,6 +101,14 @@ fun NotebookScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
+        if (activeLocation != null) {
+            ActiveLocationBanner(
+                location = activeLocation,
+                onChangeLocation = onChangeLocation,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+            )
+        }
+
         // Resumen financiero y de parcelas
         Surface(
             color = VerdeBosqueAndino,
@@ -237,8 +249,10 @@ fun NotebookScreen(
     }
 
     if (showAddExpenseDialog) {
+        val defaultParcela = activeLocation?.parcelaName?.takeIf { it.isNotBlank() }
+            ?: "Parcela ${selectedMunicipality.displayName}"
         ExpenseEntryDialog(
-            initialParcela = "Parcela ${selectedMunicipality.displayName}",
+            initialParcela = defaultParcela,
             initialCrop = "Quinua",
             initialDiagnosisTitle = "Manejo general de parcela",
             onDismiss = { showAddExpenseDialog = false },
@@ -357,9 +371,15 @@ private fun SavedParcelCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(color = VerdeMentaSuave, shape = RoundedCornerShape(8.dp)) {
+                Surface(
+                    color = VerdeMentaSuave,
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.weight(1f, fill = false)
+                ) {
+                    val territorialLabel = saved.territorialHierarchyLine()
+                        .ifBlank { saved.municipalityName }
                     Text(
-                        text = "${saved.parcelaName} (${saved.municipalityName})",
+                        text = "${saved.parcelaName} ($territorialLabel)",
                         style = MaterialTheme.typography.labelSmall,
                         color = VerdeBosqueAndino,
                         fontWeight = FontWeight.Bold,

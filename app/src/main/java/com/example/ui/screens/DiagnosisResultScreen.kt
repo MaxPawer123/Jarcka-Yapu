@@ -60,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.data.LocalAgronomyDataset
+import com.example.model.AgriculturalLocation
 import com.example.model.Diagnosis
 import com.example.model.DiagnosisResult
 import com.example.model.Municipality
@@ -92,8 +93,14 @@ import com.example.ui.theme.VerdeMentaSuave
 fun DiagnosisResult.toDiagnosisModel(
     municipality: Municipality,
     parcelaName: String = "Parcela ${municipality.displayName}",
-    climateCrossAlert: String? = null
+    climateCrossAlert: String? = null,
+    activeLocation: AgriculturalLocation? = null
 ): Diagnosis {
+    val resolvedMunicipality = activeLocation?.legacyMunicipalityOrNull() ?: municipality
+    val resolvedParcela = parcelaName.ifBlank {
+        activeLocation?.parcelaName?.ifBlank { "Parcela ${activeLocation.municipalityName}" }
+            ?: "Parcela ${resolvedMunicipality.displayName}"
+    }
     val combinedCrossAlert = when {
         !climateCrossAlert.isNullOrBlank() && isFromCloudAi ->
             "$defaultCrossClimateAlert | $climateCrossAlert"
@@ -103,8 +110,8 @@ fun DiagnosisResult.toDiagnosisModel(
     }
 
     return Diagnosis(
-        parcelaName = parcelaName,
-        municipality = municipality,
+        parcelaName = resolvedParcela,
+        municipality = resolvedMunicipality,
         cropId = cropType.name.lowercase(),
         cropName = cropDisplayName,
         pestId = id,
@@ -128,7 +135,14 @@ fun DiagnosisResult.toDiagnosisModel(
         culturalPrevention = culturalPrevention,
         referenceResKey = LocalAgronomyDataset.getReferenceResKey(cropType),
         photoUri = capturedPhotoUri,
-        isFromCloudAi = isFromCloudAi
+        isFromCloudAi = isFromCloudAi,
+        locationId = activeLocation?.id,
+        departmentName = activeLocation?.departmentName.orEmpty(),
+        provinceName = activeLocation?.provinceName.orEmpty(),
+        municipalityNameOverride = activeLocation?.municipalityName.orEmpty(),
+        communityName = activeLocation?.communityName.orEmpty(),
+        latitude = activeLocation?.latitude,
+        longitude = activeLocation?.longitude
     )
 }
 
@@ -139,7 +153,9 @@ fun DiagnosisResult.toDiagnosisModel(
 fun DiagnosisResultScreen(
     diagnosis: DiagnosisResult,
     municipality: Municipality,
-    climate: MunicipalityClimate,
+    climate: MunicipalityClimate?,
+    activeLocation: AgriculturalLocation? = null,
+    realCrossClimateAlert: String? = null,
     onBack: () -> Unit,
     onSaveToParcela: (parcelaName: String) -> Unit,
     onSaveExpense: (
@@ -154,17 +170,22 @@ fun DiagnosisResultScreen(
     ) -> Unit,
     onGeneratePdf: (Diagnosis) -> Unit = {}
 ) {
-    val model = remember(diagnosis, municipality, climate) {
+    val model = remember(diagnosis, municipality, climate, activeLocation, realCrossClimateAlert) {
+        val defaultParcela = activeLocation?.parcelaName?.takeIf { it.isNotBlank() }
+            ?: "Parcela ${activeLocation?.municipalityName ?: municipality.displayName}"
         diagnosis.toDiagnosisModel(
             municipality = municipality,
-            parcelaName = "Parcela ${municipality.displayName}",
-            climateCrossAlert = climate.activeCrossAlertForSpray
+            parcelaName = defaultParcela,
+            climateCrossAlert = realCrossClimateAlert ?: climate?.activeCrossAlertForSpray,
+            activeLocation = activeLocation
         )
     }
 
     DiagnosisResultScreen(
         diagnosis = model,
         climate = climate,
+        activeLocation = activeLocation,
+        realCrossClimateAlert = realCrossClimateAlert,
         onBack = onBack,
         onSaveToParcela = onSaveToParcela,
         onSaveExpense = onSaveExpense,
@@ -185,6 +206,8 @@ fun DiagnosisResultScreen(
 fun DiagnosisResultScreen(
     diagnosis: Diagnosis,
     climate: MunicipalityClimate? = null,
+    activeLocation: AgriculturalLocation? = null,
+    realCrossClimateAlert: String? = null,
     onBack: () -> Unit,
     onSaveToParcela: (parcelaName: String) -> Unit,
     onSaveExpense: (
@@ -205,8 +228,14 @@ fun DiagnosisResultScreen(
     var treatmentTab by remember { mutableIntStateOf(0) }
     var showExpenseDialog by remember { mutableStateOf(false) }
     var showParcelaDialog by remember { mutableStateOf(false) }
-    var parcelaInput by remember(diagnosis) {
-        mutableStateOf(diagnosis.parcelaName.ifBlank { "Parcela ${diagnosis.municipality.displayName}" })
+    val displayMunicipality = activeLocation?.municipalityName?.takeIf { it.isNotBlank() }
+        ?: diagnosis.effectiveMunicipalityName
+    var parcelaInput by remember(diagnosis, activeLocation) {
+        mutableStateOf(
+            diagnosis.parcelaName.ifBlank {
+                activeLocation?.parcelaName?.takeIf { it.isNotBlank() } ?: "Parcela $displayMunicipality"
+            }
+        )
     }
 
     val referenceDrawableRes = remember(diagnosis.referenceResKey, diagnosis.cropName) {
@@ -222,10 +251,15 @@ fun DiagnosisResultScreen(
             }
     }
 
-    val crossAlert = remember(diagnosis, climate) {
-        diagnosis.crossClimateAlert.ifBlank {
-            climate?.activeCrossAlertForSpray
-                ?: "Verifica el pronóstico de heladas y viento de ${diagnosis.municipality.displayName} antes de aplicar."
+    val crossAlert = remember(diagnosis, climate, displayMunicipality, realCrossClimateAlert) {
+        when {
+            !realCrossClimateAlert.isNullOrBlank() && diagnosis.crossClimateAlert.isNotBlank() &&
+                !diagnosis.crossClimateAlert.contains(realCrossClimateAlert.take(30)) ->
+                "$realCrossClimateAlert | ${diagnosis.crossClimateAlert}"
+            !realCrossClimateAlert.isNullOrBlank() -> realCrossClimateAlert
+            diagnosis.crossClimateAlert.isNotBlank() -> diagnosis.crossClimateAlert
+            else -> climate?.activeCrossAlertForSpray
+                ?: "Verifica el pronóstico de heladas, lluvias y viento en el módulo Clima para $displayMunicipality antes de aplicar."
         }
     }
 
@@ -546,7 +580,7 @@ fun DiagnosisResultScreen(
                         Icon(Icons.Filled.WbSunny, contentDescription = null, tint = AzulCieloNasa)
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = "Alerta Climática Cruzada (${diagnosis.municipality.displayName})",
+                                text = "Alerta Climática Cruzada ($displayMunicipality)",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = AzulCieloNasa
                             )
@@ -554,6 +588,13 @@ fun DiagnosisResultScreen(
                                 text = crossAlert,
                                 style = MaterialTheme.typography.bodyMedium
                             )
+                            if (activeLocation != null && !activeLocation.hasLocalAromaFicha && climate == null && realCrossClimateAlert.isNullOrBlank()) {
+                                Text(
+                                    text = "Ubicación nacional (${activeLocation.hierarchyLine()}): consulta el módulo Clima para actualizar el pronóstico Open-Meteo.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }

@@ -524,7 +524,7 @@ fun shareDiagnosisViaWhatsApp(
 ) {
     val organicSummary = diagnosis.organicApplication.ifBlank { diagnosis.recommendedOrganic }
     val shareText = buildString {
-        appendLine("*JARK'A YAPU - Diagnóstico de Parcela (${diagnosis.municipality.displayName})*")
+        appendLine("*JARK'A YAPU - Diagnóstico de Parcela (${diagnosis.territorialSummary()})*")
         appendLine("Parcela: ${diagnosis.parcelaName}")
         appendLine("Cultivo: ${diagnosis.cropName}")
         appendLine("Problema: ${diagnosis.commonName} (${diagnosis.localName})")
@@ -539,7 +539,7 @@ fun shareDiagnosisViaWhatsApp(
         appendLine("Control Químico (severo): ${diagnosis.recommendedChemical}")
         appendLine("Dosis: ${diagnosis.chemicalDosage} (Carencia: ${diagnosis.preHarvestDays} días)")
         appendLine()
-        appendLine("Clima Aroma: $crossClimateAlert")
+        appendLine("Clima (${diagnosis.effectiveMunicipalityName}): $crossClimateAlert")
     }
 
     val whatsappIntent = Intent(Intent.ACTION_SEND).apply {
@@ -582,7 +582,7 @@ fun shareDiagnosisViaWhatsApp(
         appendLine("Control Químico (severo): ${diagnosis.chemicalTreatment.activeIngredient}")
         appendLine("Dosis: ${diagnosis.chemicalTreatment.dosagePer20L} (Carencia: ${diagnosis.chemicalTreatment.preHarvestDays} días)")
         appendLine()
-        appendLine("Clima Aroma: $crossClimateAlert")
+        appendLine("Clima ($municipalityName): $crossClimateAlert")
     }
 
     val whatsappIntent = Intent(Intent.ACTION_SEND).apply {

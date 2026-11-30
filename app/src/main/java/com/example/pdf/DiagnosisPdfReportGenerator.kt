@@ -566,8 +566,13 @@ object DiagnosisPdfReportGenerator {
                 color = COLOR_DORADO_ALTIPLANO
             }
             val rightX = PAGE_WIDTH - MARGIN - 14f
+            val locationHeader = if (diagnosis.departmentName.isNotBlank()) {
+                "${diagnosis.effectiveMunicipalityName} · ${diagnosis.departmentName}"
+            } else {
+                "${diagnosis.effectiveMunicipalityName} (${diagnosis.municipality.altitudeMeters} m s.n.m.)"
+            }
             c.drawText(
-                "${diagnosis.municipality.displayName} (${diagnosis.municipality.altitudeMeters} m s.n.m.)",
+                locationHeader,
                 rightX,
                 MARGIN + 32f,
                 rightPaint
@@ -604,8 +609,13 @@ object DiagnosisPdfReportGenerator {
             val footerY = PAGE_HEIGHT - 22f
             strokePaint.color = COLOR_BORDE_SUTIL
             c.drawLine(MARGIN, footerY - 12f, PAGE_WIDTH - MARGIN, footerY - 12f, strokePaint)
+            val zoneFooter = if (diagnosis.departmentName.isNotBlank()) {
+                diagnosis.territorialSummary()
+            } else {
+                "Provincia Aroma"
+            }
             c.drawText(
-                "Generado con Jark'a Yapu · $creatorCredit · Provincia Aroma",
+                "Generado con Jark'a Yapu · $creatorCredit · $zoneFooter",
                 MARGIN,
                 footerY,
                 smallPaint
@@ -627,8 +637,13 @@ object DiagnosisPdfReportGenerator {
                 italicPaint,
                 innerWidth
             )
+            val coordsText = if (diagnosis.latitude != null && diagnosis.longitude != null) {
+                String.format(Locale.US, " · Lat %.4f°, Lon %.4f°", diagnosis.latitude, diagnosis.longitude)
+            } else ""
+            val parcelaText = diagnosis.parcelaName.ifBlank { "Parcela ${diagnosis.effectiveMunicipalityName}" }
+            val locationLine = diagnosis.territorialSummary()
             val parcelaLayout = buildLayout(
-                "Parcela: ${diagnosis.parcelaName.ifBlank { "Parcela ${diagnosis.municipality.displayName}" }} · Municipio: ${diagnosis.municipality.displayName}",
+                "Parcela: $parcelaText · $locationLine$coordsText",
                 smallPaint,
                 innerWidth
             )
@@ -866,10 +881,10 @@ object DiagnosisPdfReportGenerator {
         private fun renderBlock5Ecosystem() {
             val innerWidth = CONTENT_WIDTH - 24
             val climateText = diagnosis.crossClimateAlert.ifBlank {
-                "Verifica el pronóstico de heladas, lluvia y viento de ${diagnosis.municipality.displayName} antes de asperjar."
+                "Verifica el pronóstico de heladas, lluvia y viento de ${diagnosis.effectiveMunicipalityName} antes de asperjar."
             }
             val climateTitleLayout = buildLayout(
-                "Alerta Climática Cruzada (${diagnosis.municipality.displayName})",
+                "Alerta Climática Cruzada (${diagnosis.effectiveMunicipalityName})",
                 subheadBoldPaint.withColor(COLOR_AZUL_CIELO),
                 innerWidth
             )
