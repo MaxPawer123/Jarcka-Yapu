@@ -133,7 +133,6 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun refreshWeather() {
-        println("DEBUG_WEATHER refreshWeather clicked, current=${_weatherUiState.value::class.simpleName}")
         loadWeather(forceRefresh = true)
     }
 
@@ -150,7 +149,6 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
     ) {
         val targetKey = AgriculturalWeatherForecast.buildLocationKey(location)
         val targetLabel = location.hierarchyLine()
-        println("DEBUG_WEATHER loadWeatherInternal key=$targetKey isOnline=$isOnline force=$forceRefresh")
         val staleState = when (val current = _weatherUiState.value) {
             is WeatherUiState.Success -> current.forecast.locationKey != targetKey
             is WeatherUiState.Cached -> current.forecast.locationKey != targetKey
@@ -172,7 +170,6 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
                 isOnline = canUseNetwork,
                 forceRefresh = forceRefresh
             ).collect { uiState ->
-                println("DEBUG_WEATHER emit ${uiState::class.simpleName}")
                 _weatherUiState.value = uiState
             }
         } catch (ce: CancellationException) {

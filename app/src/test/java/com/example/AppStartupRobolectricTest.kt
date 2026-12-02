@@ -56,10 +56,13 @@ import com.example.pdf.DiagnosisPdfReportGenerator
 import com.example.ui.screens.toDiagnosisModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import androidx.core.content.FileProvider
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -74,6 +77,25 @@ class AppStartupRobolectricTest {
 
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
+
+    @Before
+    fun clearFileProviderCacheBeforeTest() {
+        clearFileProviderStaticCache()
+    }
+
+    @After
+    fun resetTestHooksAfterTest() {
+        DiagnosisPdfReportGenerator.resetDefaultBackendForTest()
+        clearFileProviderStaticCache()
+    }
+
+    private fun clearFileProviderStaticCache() {
+        runCatching {
+            val field = FileProvider::class.java.getDeclaredField("sCache")
+            field.isAccessible = true
+            (field.get(null) as? MutableMap<*, *>)?.clear()
+        }
+    }
 
     private fun waitAndScrollToTag(listTag: String, targetTag: String, timeoutMillis: Long = 5_000) {
         val deadline = System.currentTimeMillis() + timeoutMillis
@@ -636,10 +658,12 @@ class AppStartupRobolectricTest {
         }
 
         // 2. Consultar Clima (Open-Meteo en caché) con coordenadas de la ubicación activa
+        composeRule.mainClock.advanceTimeBy(4_500L)
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("nav_clima").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("climate_screen_list").performScrollToNode(hasTestTag("refresh_open_meteo_button"))
-        composeRule.onNodeWithTag("refresh_open_meteo_button").performClick()
+        composeRule.onNodeWithTag("climate_screen_list").performScrollToNode(hasTestTag("weather_empty_card"))
+        composeRule.onNodeWithTag("refresh_open_meteo_button").performScrollTo().performClick()
         waitAndScrollToTag("climate_screen_list", "weather_live_card")
         val weatherCoords = String.format(Locale.US, "%.4f", activeLoc.latitude)
         assertTrue(
@@ -652,7 +676,7 @@ class AppStartupRobolectricTest {
         composeRule.onNodeWithTag("nav_suelos").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("soil_screen_list").performScrollToNode(hasTestTag("refresh_nasa_power_button"))
-        composeRule.onNodeWithTag("refresh_nasa_power_button").performClick()
+        composeRule.onNodeWithTag("refresh_nasa_power_button").performScrollTo().performClick()
         waitAndScrollToTag("soil_screen_list", "nasa_telemetry_card")
         assertTrue(
             composeRule.onAllNodes(
@@ -660,7 +684,7 @@ class AppStartupRobolectricTest {
             ).fetchSemanticsNodes().isNotEmpty()
         )
         composeRule.onNodeWithTag("soil_screen_list").performScrollToNode(hasTestTag("period_chip_7"))
-        composeRule.onNodeWithTag("period_chip_7").performClick()
+        composeRule.onNodeWithTag("period_chip_7").performScrollTo().performClick()
         waitAndScrollToTag("soil_screen_list", "nasa_empty_card")
         assertTrue(composeRule.onAllNodesWithTag("nasa_telemetry_card").fetchSemanticsNodes().isEmpty())
 
@@ -685,19 +709,50 @@ class AppStartupRobolectricTest {
         composeRule.waitForIdle()
 
         composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("save_to_parcela_button"))
-        composeRule.onNodeWithTag("save_to_parcela_button").performClick()
+        composeRule.onNodeWithTag("save_to_parcela_button").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Guardar").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("Guardado en Mi Parcela", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.mainClock.advanceTimeBy(5_000L)
         composeRule.waitForIdle()
 
-        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("generate_pdf_report_button"))
-        composeRule.onNodeWithTag("generate_pdf_report_button").performClick()
-        composeRule.waitUntil(timeoutMillis = 8_000) {
-            composeRule.onAllNodesWithTag("pdf_save_button").fetchSemanticsNodes().isNotEmpty()
+        DiagnosisPdfReportGenerator.defaultBackendFactory = {
+            object : DiagnosisPdfReportGenerator.PdfPageBackend {
+                private val pageBitmaps = mutableListOf<Bitmap>()
+
+                override fun beginPage(width: Int, height: Int, pageNumber: Int): Canvas {
+                    val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                    pageBitmaps.add(bmp)
+                    return Canvas(bmp)
+                }
+
+                override fun endPage() = Unit
+
+                override fun writeTo(output: java.io.OutputStream) {
+                    output.write("%PDF-1.4\n%JarkaYapuE2E:${pageBitmaps.size}\n%%EOF\n".toByteArray())
+                }
+
+                override fun close() {
+                    pageBitmaps.forEach { runCatching { it.recycle() } }
+                    pageBitmaps.clear()
+                }
+            }
         }
-        composeRule.onNodeWithTag("pdf_save_button").assertIsDisplayed()
-        composeRule.onNodeWithTag("pdf_close_button").performClick()
-        composeRule.waitForIdle()
+        try {
+            composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("generate_pdf_report_button"))
+            composeRule.onNodeWithTag("generate_pdf_report_button").performScrollTo().performClick()
+            composeRule.waitUntil(timeoutMillis = 8_000) {
+                composeRule.onAllNodesWithTag("pdf_save_button").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("pdf_save_button").assertIsDisplayed()
+            composeRule.onNodeWithTag("pdf_close_button").performClick()
+            composeRule.waitForIdle()
+        } finally {
+            DiagnosisPdfReportGenerator.resetDefaultBackendForTest()
+        }
 
         composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("back_from_diagnosis_button"))
         composeRule.onNodeWithTag("back_from_diagnosis_button").performClick()
@@ -734,7 +789,7 @@ class AppStartupRobolectricTest {
         composeRule.onNodeWithTag("nav_clima").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("climate_screen_list").performScrollToNode(hasTestTag("refresh_open_meteo_button"))
-        composeRule.onNodeWithTag("refresh_open_meteo_button").performClick()
+        composeRule.onNodeWithTag("refresh_open_meteo_button").performScrollTo().performClick()
         waitAndScrollToTag("climate_screen_list", "weather_empty_card")
         assertTrue(composeRule.onAllNodesWithTag("weather_live_card").fetchSemanticsNodes().isEmpty())
 
@@ -742,7 +797,7 @@ class AppStartupRobolectricTest {
         composeRule.onNodeWithTag("nav_suelos").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("soil_screen_list").performScrollToNode(hasTestTag("refresh_nasa_power_button"))
-        composeRule.onNodeWithTag("refresh_nasa_power_button").performClick()
+        composeRule.onNodeWithTag("refresh_nasa_power_button").performScrollTo().performClick()
         waitAndScrollToTag("soil_screen_list", "nasa_empty_card")
         assertTrue(composeRule.onAllNodesWithTag("nasa_telemetry_card").fetchSemanticsNodes().isEmpty())
     }

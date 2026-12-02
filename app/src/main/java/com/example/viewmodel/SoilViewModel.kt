@@ -117,7 +117,6 @@ class SoilViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun refreshSoilSeries() {
-        println("DEBUG_SOIL refreshSoilSeries clicked, current=${_soilUiState.value::class.simpleName}")
         loadSoilSeries(forceRefresh = true)
     }
 
@@ -139,7 +138,6 @@ class SoilViewModel(application: Application) : AndroidViewModel(application) {
             periodDays = period.days
         )
         val expectedLabel = location.hierarchyLine()
-        println("DEBUG_SOIL loadSoilSeriesInternal key=$expectedCellPeriodKey isOnline=$isOnline force=$forceRefresh")
         val staleState = when (val current = _soilUiState.value) {
             is SoilUiState.Success ->
                 current.series.cellPeriodKey != expectedCellPeriodKey || current.series.locationId != location.id
@@ -173,7 +171,6 @@ class SoilViewModel(application: Application) : AndroidViewModel(application) {
                 isOnline = canUseNetwork,
                 forceRefresh = forceRefresh
             ).collect { state ->
-                println("DEBUG_SOIL emit ${state::class.simpleName}")
                 _soilUiState.value = state
             }
         } catch (ce: CancellationException) {

@@ -94,6 +94,13 @@ object DiagnosisPdfReportGenerator {
         }
     }
 
+    @Volatile
+    internal var defaultBackendFactory: () -> PdfPageBackend = { AndroidPdfPageBackend() }
+
+    internal fun resetDefaultBackendForTest() {
+        defaultBackendFactory = { AndroidPdfPageBackend() }
+    }
+
     suspend fun generateDiagnosisPdfReport(
         context: Context,
         diagnosis: Diagnosis,
@@ -104,7 +111,7 @@ object DiagnosisPdfReportGenerator {
         diagnosis = diagnosis,
         creatorCredit = creatorCredit,
         customLogoPath = customLogoPath,
-        backendFactory = { AndroidPdfPageBackend() }
+        backendFactory = defaultBackendFactory
     )
 
     internal suspend fun generateDiagnosisPdfReport(
