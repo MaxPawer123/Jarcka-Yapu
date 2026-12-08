@@ -7,7 +7,9 @@ import com.example.data.local.LocationDao
 import com.example.data.local.toCustomEntity
 import com.example.data.local.toDomain
 import com.example.data.local.toEntity
+import com.example.location.DeviceLocationService
 import com.example.model.AgriculturalLocation
+import com.example.model.AutoLocationStatus
 import com.example.model.BoliviaTerritorialCatalog
 import com.example.model.CoordinateSource
 import com.example.model.Department
@@ -15,6 +17,7 @@ import com.example.model.Municipality
 import com.example.model.MunicipalityLocation
 import com.example.model.Province
 import com.example.model.RuralCommunity
+import com.example.model.isWithinBoliviaBounds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,10 +52,17 @@ class LocationRepository internal constructor(
     private val initMutex = Mutex()
     private var initializedFromDb = false
 
+    private val deviceLocationService = DeviceLocationService(context.applicationContext)
+    private val autoDetectMutex = Mutex()
+    private var hasAttemptedStartupAutoDetect = false
+
     val catalog: BoliviaTerritorialCatalog by lazy { loadCatalogFromAssets() }
 
     private val _activeLocation = MutableStateFlow(buildInitialSnapshotFromPrefs())
     val activeLocation: StateFlow<AgriculturalLocation> = _activeLocation.asStateFlow()
+
+    private val _autoLocationStatus = MutableStateFlow<AutoLocationStatus>(AutoLocationStatus.Idle)
+    val autoLocationStatus: StateFlow<AutoLocationStatus> = _autoLocationStatus.asStateFlow()
 
     val savedLocations: Flow<List<AgriculturalLocation>> = locationDao.observeAllLocations()
         .map { entities -> entities.map { it.toDomain() } }
@@ -64,8 +74,10 @@ class LocationRepository internal constructor(
                 locationDao.observeActiveLocation().collect { entity ->
                     if (entity != null) {
                         val domain = entity.toDomain()
-                        _activeLocation.value = domain
-                        persistLocationPrefs(domain)
+                        if (domain.updatedAtMillis >= _activeLocation.value.updatedAtMillis) {
+                            _activeLocation.value = domain
+                            persistLocationPrefs(domain)
+                        }
                     }
                 }
             } catch (ce: CancellationException) {
@@ -99,6 +111,98 @@ class LocationRepository internal constructor(
         }
         _activeLocation.value
     }
+
+    fun hasLocationPermission(): Boolean = deviceLocationService.hasLocationPermission()
+
+    fun markAutoLocationPermissionDenied() {
+        _autoLocationStatus.value = AutoLocationStatus.PermissionNeeded
+    }
+
+    fun resolveCoordinatesToBolivianLocation(
+        latitude: Double,
+        longitude: Double,
+        altitudeMeters: Int? = null
+    ): AgriculturalLocation? {
+        if (!isWithinBoliviaBounds(latitude, longitude)) return null
+        val match = catalog.findNearestMatch(latitude, longitude) ?: return null
+        val mun = match.municipality
+        val prov = match.province
+        val dept = match.department
+        val comm = match.nearestCommunity
+        return AgriculturalLocation(
+            id = "loc_auto_gps_${mun.id}",
+            departmentId = dept.id,
+            departmentName = dept.name,
+            provinceId = prov.id,
+            provinceName = prov.name,
+            municipalityId = mun.id,
+            municipalityName = mun.name,
+            communityName = comm?.name.orEmpty(),
+            parcelaName = "Mi ubicación actual (${mun.name})",
+            latitude = latitude,
+            longitude = longitude,
+            altitudeMeters = altitudeMeters ?: comm?.altitudeMeters ?: mun.altitudeMeters ?: prov.defaultAltitudeMeters,
+            coordinateSource = CoordinateSource.GPS_DEVICE,
+            ecologicalRegion = mun.ecologicalRegion ?: prov.ecologicalRegion,
+            communityId = comm?.id,
+            isFavorite = false,
+            isActive = true,
+            updatedAtMillis = System.currentTimeMillis()
+        )
+    }
+
+    suspend fun tryAutoDetectDeviceLocation(forceRefresh: Boolean = false): AutoLocationStatus =
+        autoDetectMutex.withLock {
+            ensureInitialized()
+            if (!forceRefresh && hasAttemptedStartupAutoDetect) {
+                return@withLock _autoLocationStatus.value
+            }
+            hasAttemptedStartupAutoDetect = true
+
+            if (!deviceLocationService.hasLocationPermission()) {
+                val status = AutoLocationStatus.PermissionNeeded
+                _autoLocationStatus.value = status
+                return@withLock status
+            }
+
+            _autoLocationStatus.value = AutoLocationStatus.Detecting
+            val coords = deviceLocationService.getCurrentCoordinates()
+            if (coords == null) {
+                val status = AutoLocationStatus.UnavailableFallback(
+                    "Sin señal GPS reciente; usando última ubicación guardada."
+                )
+                _autoLocationStatus.value = status
+                return@withLock status
+            }
+
+            if (!isWithinBoliviaBounds(coords.latitude, coords.longitude)) {
+                val status = AutoLocationStatus.OutsideBolivia(coords.latitude, coords.longitude)
+                _autoLocationStatus.value = status
+                return@withLock status
+            }
+
+            val resolved = resolveCoordinatesToBolivianLocation(
+                latitude = coords.latitude,
+                longitude = coords.longitude,
+                altitudeMeters = coords.altitudeMeters
+            )
+            if (resolved == null) {
+                val status = AutoLocationStatus.UnavailableFallback(
+                    "No se pudo asociar la coordenada a un municipio de Bolivia."
+                )
+                _autoLocationStatus.value = status
+                return@withLock status
+            }
+
+            val saved = saveAndActivateLocation(resolved)
+            val matchDist = catalog.findNearestMatch(coords.latitude, coords.longitude)?.distanceKm ?: 0.0
+            val status = AutoLocationStatus.SyncedGps(
+                label = "${saved.municipalityName}, ${saved.departmentName}",
+                distanceKm = matchDist
+            )
+            _autoLocationStatus.value = status
+            status
+        }
 
     fun observeCommunities(municipalityId: String, query: String = ""): Flow<List<RuralCommunity>> {
         val catalogList = catalog.communitiesByMunicipality[municipalityId].orEmpty()
@@ -160,12 +264,16 @@ class LocationRepository internal constructor(
     suspend fun saveAndActivateLocation(location: AgriculturalLocation): AgriculturalLocation =
         withContext(Dispatchers.IO) {
             ensureInitialized()
+            val monotonicTime = maxOf(
+                System.currentTimeMillis(),
+                _activeLocation.value.updatedAtMillis + 1L
+            )
             val normalized = location.copy(
                 id = location.id.ifBlank { "loc_${UUID.randomUUID()}" },
                 parcelaName = location.parcelaName.trim().ifBlank { "Parcela ${location.municipalityName}" },
                 communityName = location.communityName.trim(),
                 isActive = true,
-                updatedAtMillis = System.currentTimeMillis()
+                updatedAtMillis = monotonicTime
             )
             locationDao.saveAndSetActive(normalized.toEntity())
             _activeLocation.value = normalized

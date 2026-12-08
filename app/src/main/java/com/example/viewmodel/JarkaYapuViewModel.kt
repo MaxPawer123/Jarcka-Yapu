@@ -279,9 +279,6 @@ class JarkaYapuViewModel(application: Application) : AndroidViewModel(applicatio
         _selectedProvince.value = defaultProv
         repository.saveBoliviaLocation(dep.id, defaultProv.id)
         lastSyncedLocationKey = "${dep.id}|${defaultProv.id}|${defaultProv.latitud}|${defaultProv.longitud}"
-        viewModelScope.launch {
-            locationRepository.syncFromDepartmentProvince(dep.id, defaultProv.id)
-        }
     }
 
     fun selectBoliviaProvince(provinceId: String) {
@@ -293,8 +290,14 @@ class JarkaYapuViewModel(application: Application) : AndroidViewModel(applicatio
         _selectedProvince.value = prov
         repository.saveBoliviaLocation(_selectedDepartment.value.id, prov.id)
         lastSyncedLocationKey = "${_selectedDepartment.value.id}|${prov.id}|${prov.latitud}|${prov.longitud}"
+    }
+
+    fun activateProvinceFromNotification(provinceId: String) {
+        selectBoliviaProvince(provinceId)
+        val dep = _selectedDepartment.value
+        val prov = _selectedProvince.value
         viewModelScope.launch {
-            locationRepository.syncFromDepartmentProvince(_selectedDepartment.value.id, prov.id)
+            locationRepository.syncFromDepartmentProvince(dep.id, prov.id)
         }
     }
 

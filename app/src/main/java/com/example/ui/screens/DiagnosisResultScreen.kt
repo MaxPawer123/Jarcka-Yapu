@@ -6,6 +6,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -57,6 +59,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.data.LocalAgronomyDataset
@@ -202,6 +205,7 @@ fun DiagnosisResultScreen(
  * 4) Prevención Cultural
  * 5) Conexión Directa con el Ecosistema Jark'a Yapu
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DiagnosisResultScreen(
     diagnosis: Diagnosis,
@@ -267,7 +271,7 @@ fun DiagnosisResultScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -286,9 +290,9 @@ fun DiagnosisResultScreen(
         // BLOQUE 1 - Identificación y Confirmación Visual
         item {
             BlockCard(blockNumber = "BLOQUE 1 · IDENTIFICACIÓN Y CONFIRMACIÓN VISUAL") {
-                Row(
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Surface(color = VerdeMentaSuave, shape = RoundedCornerShape(8.dp)) {
                         Text(
@@ -619,14 +623,19 @@ fun DiagnosisResultScreen(
                     Button(
                         onClick = { showParcelaDialog = true },
                         colors = ButtonDefaults.buttonColors(containerColor = VerdeBosqueAndino),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 54.dp)
                             .testTag("save_to_parcela_button")
                     ) {
-                        Icon(Icons.Filled.BookmarkAdded, contentDescription = null)
+                        Icon(Icons.Filled.BookmarkAdded, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Guardar en Parcela")
+                        Text(
+                            text = "Guardar en Parcela",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
 
                     OutlinedButton(
@@ -638,14 +647,20 @@ fun DiagnosisResultScreen(
                             )
                         },
                         border = BorderStroke(1.5.dp, UrgenciaVerde),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 54.dp)
                             .testTag("share_whatsapp_button")
                     ) {
-                        Icon(Icons.Filled.Share, contentDescription = null, tint = UrgenciaVerde)
+                        Icon(Icons.Filled.Share, contentDescription = null, tint = UrgenciaVerde, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("WhatsApp", color = UrgenciaVerde)
+                        Text(
+                            text = "WhatsApp",
+                            color = UrgenciaVerde,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
 

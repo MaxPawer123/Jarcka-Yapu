@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,6 +48,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.AgriculturalLocation
 import com.example.model.DiagnosisResult
@@ -112,11 +114,11 @@ fun InlineAiDiagnosisResultCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Encabezado de respuesta
-            Row(
+            // Encabezado de respuesta (responsive: evita colapso vertical del badge UrgencyPill)
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -435,6 +437,7 @@ fun InlineAiDiagnosisResultCard(
                 Button(
                     onClick = { onSaveToParcela(result) },
                     colors = ButtonDefaults.buttonColors(containerColor = VerdeBosqueAndino),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)
@@ -442,11 +445,12 @@ fun InlineAiDiagnosisResultCard(
                 ) {
                     Icon(Icons.Filled.BookmarkAdded, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Guardar", maxLines = 1)
+                    Text("Guardar", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 OutlinedButton(
                     onClick = { onGeneratePdf(result) },
                     border = BorderStroke(1.2.dp, AzulCieloNasa),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)
@@ -454,7 +458,7 @@ fun InlineAiDiagnosisResultCard(
                 ) {
                     Icon(Icons.Filled.PictureAsPdf, contentDescription = null, tint = AzulCieloNasa, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("PDF", color = AzulCieloNasa, maxLines = 1)
+                    Text("PDF", color = AzulCieloNasa, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
 
@@ -473,24 +477,26 @@ fun InlineAiDiagnosisResultCard(
                         shareDiagnosisViaWhatsApp(context, model)
                     },
                     border = BorderStroke(1.dp, VerdeHojaCultivo),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)
                 ) {
                     Icon(Icons.Filled.Share, contentDescription = null, tint = VerdeBosqueAndino, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("WhatsApp", color = VerdeBosqueAndino, maxLines = 1)
+                    Text("WhatsApp", color = VerdeBosqueAndino, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 OutlinedButton(
                     onClick = { onOpenFullScreen(result) },
                     border = BorderStroke(1.dp, DoradoAltiplano),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)
                 ) {
                     Icon(Icons.Filled.OpenInFull, contentDescription = null, tint = TerracotaQuinua, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Vista completa", color = TerracotaQuinua, maxLines = 1)
+                    Text("Vista completa", color = TerracotaQuinua, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

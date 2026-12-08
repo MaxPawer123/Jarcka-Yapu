@@ -12,6 +12,7 @@ import com.example.data.repository.NasaPowerRepository
 import com.example.domain.SoilConservationEngine
 import com.example.model.AgriculturalLocation
 import com.example.model.ConnectivityMode
+import com.example.model.ExploreLocationSelection
 import com.example.model.NasaPowerAgroSeries
 import com.example.model.NasaPowerPeriod
 import com.example.model.ParcelSlopeLevel
@@ -20,6 +21,7 @@ import com.example.model.SoilConsultationContext
 import com.example.model.SoilCropOption
 import com.example.model.SoilUiState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,6 +39,8 @@ class SoilViewModel(application: Application) : AndroidViewModel(application) {
         conservationEngine = conservationEngine
     )
 
+    val catalog = locationRepository.catalog
+
     val activeLocation: StateFlow<AgriculturalLocation> = locationRepository.activeLocation
 
     private val _selectedPeriod = MutableStateFlow(NasaPowerPeriod.DAYS_30)
@@ -50,6 +54,18 @@ class SoilViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _soilUiState = MutableStateFlow<SoilUiState>(SoilUiState.Loading)
     val soilUiState: StateFlow<SoilUiState> = _soilUiState.asStateFlow()
+
+    // Bloque 2: Exploración manual de otra ubicación de Bolivia (NO sobrescribe activeLocation)
+    private val _exploreSelection = MutableStateFlow(ExploreLocationSelection.initial(catalog))
+    val exploreSelection: StateFlow<ExploreLocationSelection> = _exploreSelection.asStateFlow()
+
+    private val _exploredLocation = MutableStateFlow<AgriculturalLocation?>(null)
+    val exploredLocation: StateFlow<AgriculturalLocation?> = _exploredLocation.asStateFlow()
+
+    private val _exploredSoilState = MutableStateFlow<SoilUiState?>(null)
+    val exploredSoilState: StateFlow<SoilUiState?> = _exploredSoilState.asStateFlow()
+
+    private var exploreJob: Job? = null
 
     private data class LoadRequest(val seq: Long = 0L, val forceRefresh: Boolean = false)
 
@@ -123,6 +139,83 @@ class SoilViewModel(application: Application) : AndroidViewModel(application) {
     fun loadSoilSeries(forceRefresh: Boolean = false) {
         val nextSeq = loadRequest.value.seq + 1L
         loadRequest.value = LoadRequest(seq = nextSeq, forceRefresh = forceRefresh)
+    }
+
+    fun selectExploreDepartment(departmentId: String) {
+        val dept = catalog.findDepartment(departmentId) ?: return
+        val provinces = catalog.provincesByDepartment[dept.id].orEmpty()
+        val prov = provinces.firstOrNull() ?: return
+        val municipalities = catalog.municipalitiesByProvince[prov.id].orEmpty()
+        val mun = municipalities.firstOrNull() ?: return
+        _exploreSelection.value = ExploreLocationSelection(
+            selectedDepartment = dept,
+            availableProvinces = provinces,
+            selectedProvince = prov,
+            availableMunicipalities = municipalities,
+            selectedMunicipality = mun
+        )
+        clearExploredSoil()
+    }
+
+    fun selectExploreProvince(provinceId: String) {
+        val current = _exploreSelection.value
+        val prov = current.availableProvinces.firstOrNull { it.id == provinceId } ?: return
+        val municipalities = catalog.municipalitiesByProvince[prov.id].orEmpty()
+        val mun = municipalities.firstOrNull() ?: return
+        _exploreSelection.value = current.copy(
+            selectedProvince = prov,
+            availableMunicipalities = municipalities,
+            selectedMunicipality = mun
+        )
+        clearExploredSoil()
+    }
+
+    fun selectExploreMunicipality(municipalityId: String) {
+        val current = _exploreSelection.value
+        val mun = current.availableMunicipalities.firstOrNull { it.id == municipalityId } ?: return
+        _exploreSelection.value = current.copy(selectedMunicipality = mun)
+        clearExploredSoil()
+    }
+
+    fun clearExploredSoil() {
+        exploreJob?.cancel()
+        _exploredLocation.value = null
+        _exploredSoilState.value = null
+    }
+
+    fun consultExploredSoil(forceRefresh: Boolean = true) {
+        val targetLoc = _exploreSelection.value.toAgriculturalLocation()
+        _exploredLocation.value = targetLoc
+        _exploredSoilState.value = SoilUiState.Loading
+        val canUseNetwork = _isOnlineAppMode.value && hasSystemInternetOrTest()
+
+        exploreJob?.cancel()
+        exploreJob = viewModelScope.launch {
+            try {
+                nasaPowerRepository.streamSoilSeriesForLocation(
+                    location = targetLoc,
+                    period = _selectedPeriod.value,
+                    consultationContext = _consultationContext.value,
+                    isOnline = canUseNetwork,
+                    forceRefresh = forceRefresh
+                ).collect { state ->
+                    _exploredSoilState.value = state
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            }
+        }
+    }
+
+    fun adoptExploredAsActiveLocation(onAdopted: (AgriculturalLocation) -> Unit = {}) {
+        val target = _exploreSelection.value.toAgriculturalLocation().copy(
+            parcelaName = "Parcela ${_exploreSelection.value.selectedMunicipality.name}",
+            isActive = true
+        )
+        viewModelScope.launch {
+            val saved = locationRepository.saveAndActivateLocation(target)
+            onAdopted(saved)
+        }
     }
 
     private suspend fun loadSoilSeriesInternal(

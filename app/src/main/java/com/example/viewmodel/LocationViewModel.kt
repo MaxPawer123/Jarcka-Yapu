@@ -11,8 +11,11 @@ import androidx.core.os.CancellationSignal
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.BoliviaLocations
+import com.example.data.preferences.AppPreferencesRepository
 import com.example.data.repository.LocationRepository
+import com.example.location.DeviceLocationService
 import com.example.model.AgriculturalLocation
+import com.example.model.AutoLocationStatus
 import com.example.model.BoliviaTerritorialCatalog
 import com.example.model.CoordinateSource
 import com.example.model.Department
@@ -62,9 +65,13 @@ data class LocationFormUiState(
 class LocationViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = LocationRepository.getInstance(application)
+    private val preferencesRepository = AppPreferencesRepository.getInstance(application)
     val catalog: BoliviaTerritorialCatalog = repository.catalog
 
     val activeLocation: StateFlow<AgriculturalLocation> = repository.activeLocation
+    val autoLocationStatus: StateFlow<AutoLocationStatus> = repository.autoLocationStatus
+    val hasPromptedAutoLocation: StateFlow<Boolean?> = preferencesRepository.autoLocationPromptedOnceFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val savedLocations: StateFlow<List<AgriculturalLocation>> = repository.savedLocations
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -95,6 +102,22 @@ class LocationViewModel(application: Application) : AndroidViewModel(application
 
     fun syncFormWithLocation(location: AgriculturalLocation = activeLocation.value) {
         _formState.value = buildFormStateFromLocation(location)
+    }
+
+    fun tryAutoDetectGlobalLocation(forceRefresh: Boolean = false) {
+        viewModelScope.launch {
+            repository.tryAutoDetectDeviceLocation(forceRefresh = forceRefresh)
+        }
+    }
+
+    fun markAutoLocationPermissionDenied() {
+        repository.markAutoLocationPermissionDenied()
+    }
+
+    fun markAutoLocationPrompted() {
+        viewModelScope.launch {
+            preferencesRepository.markAutoLocationPrompted()
+        }
     }
 
     fun onSelectDepartment(departmentId: String) {

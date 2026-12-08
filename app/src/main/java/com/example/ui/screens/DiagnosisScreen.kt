@@ -14,6 +14,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -81,6 +83,7 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.LocalAgronomyDataset
 import com.example.model.AgriculturalLocation
+import com.example.model.AutoLocationStatus
 import com.example.model.ConnectivityMode
 import com.example.model.CropType
 import com.example.model.DiagnosisResult
@@ -129,7 +132,9 @@ fun DiagnosisScreen(
     onGenerateAiPdf: (DiagnosisResult) -> Unit = {},
     activeLocation: AgriculturalLocation? = null,
     onChangeLocation: () -> Unit = {},
-    realCrossClimateAlert: String? = null
+    realCrossClimateAlert: String? = null,
+    autoLocationStatus: AutoLocationStatus? = null,
+    onRefreshGps: (() -> Unit)? = null
 ) {
     Column(
         modifier = Modifier
@@ -190,6 +195,8 @@ fun DiagnosisScreen(
                 selectedMunicipality = selectedMunicipality,
                 activeLocation = activeLocation,
                 onChangeLocation = onChangeLocation,
+                autoLocationStatus = autoLocationStatus,
+                onRefreshGps = onRefreshGps,
                 selectedCropFilter = selectedCropFilter,
                 selectedSymptomTag = selectedSymptomTag,
                 filteredDiagnoses = filteredDiagnoses,
@@ -204,6 +211,8 @@ fun DiagnosisScreen(
                 selectedMunicipality = selectedMunicipality,
                 activeLocation = activeLocation,
                 onChangeLocation = onChangeLocation,
+                autoLocationStatus = autoLocationStatus,
+                onRefreshGps = onRefreshGps,
                 selectedPhotoUri = selectedPhotoUri,
                 farmerNote = farmerNote,
                 scanUiState = scanUiState,
@@ -227,6 +236,8 @@ private fun OfflineCropDiagnosisTab(
     selectedMunicipality: Municipality,
     activeLocation: AgriculturalLocation?,
     onChangeLocation: () -> Unit,
+    autoLocationStatus: AutoLocationStatus?,
+    onRefreshGps: (() -> Unit)?,
     selectedCropFilter: CropType?,
     selectedSymptomTag: String?,
     filteredDiagnoses: List<DiagnosisResult>,
@@ -237,14 +248,16 @@ private fun OfflineCropDiagnosisTab(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         if (activeLocation != null) {
             item {
                 ActiveLocationBanner(
                     location = activeLocation,
-                    onChangeLocation = onChangeLocation
+                    onChangeLocation = onChangeLocation,
+                    autoLocationStatus = autoLocationStatus,
+                    onRefreshGps = onRefreshGps
                 )
             }
             if (!activeLocation.hasLocalAromaFicha) {
@@ -505,6 +518,7 @@ private fun CropFilterButton(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LocalDiagnosisCard(
     diagnosis: DiagnosisResult,
@@ -543,9 +557,9 @@ private fun LocalDiagnosisCard(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Row(
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Surface(
                             color = VerdeMentaSuave,
@@ -556,6 +570,8 @@ private fun LocalDiagnosisCard(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = VerdeBosqueAndino,
                                 fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
@@ -589,18 +605,18 @@ private fun LocalDiagnosisCard(
                 overflow = TextOverflow.Ellipsis
             )
 
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 UrgencyPill(urgency = diagnosis.urgency)
                 Button(
                     onClick = onClick,
                     colors = ButtonDefaults.buttonColors(containerColor = VerdeBosqueAndino),
-                    modifier = Modifier.heightIn(min = 52.dp)
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Ver guía")
+                    Text("Ver guía", maxLines = 1, softWrap = false)
                     Spacer(Modifier.width(6.dp))
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
                 }
@@ -615,6 +631,8 @@ private fun OnlineAiScannerTab(
     selectedMunicipality: Municipality,
     activeLocation: AgriculturalLocation?,
     onChangeLocation: () -> Unit,
+    autoLocationStatus: AutoLocationStatus?,
+    onRefreshGps: (() -> Unit)?,
     selectedPhotoUri: Uri?,
     farmerNote: String,
     scanUiState: ScanUiState,
@@ -665,7 +683,7 @@ private fun OnlineAiScannerTab(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         if (connectivityMode == ConnectivityMode.OFFLINE_CAMPO) {
@@ -716,7 +734,9 @@ private fun OnlineAiScannerTab(
             item {
                 ActiveLocationBanner(
                     location = activeLocation,
-                    onChangeLocation = onChangeLocation
+                    onChangeLocation = onChangeLocation,
+                    autoLocationStatus = autoLocationStatus,
+                    onRefreshGps = onRefreshGps
                 )
             }
         }

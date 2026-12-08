@@ -17,4 +17,20 @@
     <string name="location_save">Guardar ubicación</string>
     <string name="location_manual_community_title">Registrar comunidad manualmente</string>
     <string name="location_no_aroma_ficha_notice">Este municipio no cuenta con fichas agronómicas locales offline de la Provincia Aroma. Se muestra la ubicación real seleccionada sin sustituirla con datos de Sica Sica.</string>
+    <string name="auth_welcome_title">Bienvenido a Jark\'a Yapu</string>
+    <string name="auth_welcome_subtitle">Tu asistente agrícola boliviano para diagnósticos en campo, pronóstico Open-Meteo y análisis satelital de suelos NASA POWER.</string>
+    <string name="auth_google_button">Continuar con Google</string>
+    <string name="auth_offline_notice">Sin conexión a internet: necesitas conexión la primera vez para iniciar sesión con tu cuenta de Google. Una vez iniciada la sesión, podrás ingresar y trabajar sin internet.</string>
+    <string name="auth_loading">Iniciando sesión con Google…</string>
+    <string name="onboarding_skip">Omitir</string>
+    <string name="onboarding_next">Siguiente</string>
+    <string name="onboarding_start">Comenzar</string>
+    <string name="profile_title">Perfil del Agricultor</string>
+    <string name="profile_replay_onboarding">Ver introducción nuevamente</string>
+    <string name="profile_sign_out">Cerrar sesión</string>
+    <string name="climate_my_location_title">Mi ubicación actual</string>
+    <string name="climate_explore_other_title">Consultar otra ubicación</string>
+    <string name="climate_explore_action">Ver clima</string>
+    <string name="soil_explore_action">Ver suelos</string>
+    <string name="explore_adopt_active">Fijar como ubicación activa</string>
 </resources>

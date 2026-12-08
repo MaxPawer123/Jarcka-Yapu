@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,8 +16,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EditLocationAlt
+import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -35,6 +38,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.AgriculturalLocation
+import com.example.model.AutoLocationStatus
+import com.example.model.CoordinateSource
 import com.example.ui.theme.AzulCieloNasa
 import com.example.ui.theme.AzulCieloSuave
 import com.example.ui.theme.BlancoPuro
@@ -46,14 +51,19 @@ import com.example.ui.theme.TerracotaQuinua
 import com.example.ui.theme.VerdeBosqueAndino
 import com.example.ui.theme.VerdeHojaCultivo
 import com.example.ui.theme.VerdeMentaSuave
+import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ActiveLocationBanner(
     location: AgriculturalLocation,
     onChangeLocation: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    autoLocationStatus: AutoLocationStatus? = null,
+    onRefreshGps: (() -> Unit)? = null
 ) {
+    val isGpsActive = location.coordinateSource == CoordinateSource.GPS_DEVICE
+
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -65,65 +75,61 @@ fun ActiveLocationBanner(
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
+            // Encabezado limpio sin compresión horizontal
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Row(
-                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.LocationOn,
+                        imageVector = if (isGpsActive) Icons.Filled.MyLocation else Icons.Filled.LocationOn,
                         contentDescription = "Ubicación agrícola activa",
-                        tint = TerracotaQuinua,
-                        modifier = Modifier.size(22.dp)
+                        tint = if (isGpsActive) AzulCieloNasa else TerracotaQuinua,
+                        modifier = Modifier.size(20.dp)
                     )
-                    Column {
-                        Text(
-                            text = location.parcelaName.ifBlank { "Parcela ${location.municipalityName}" },
-                            style = MaterialTheme.typography.titleSmall,
-                            color = VerdeBosqueAndino,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = location.hierarchyLine(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                Spacer(Modifier.width(8.dp))
-                OutlinedButton(
-                    onClick = onChangeLocation,
-                    border = BorderStroke(1.2.dp, VerdeBosqueAndino),
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("change_active_location_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.EditLocationAlt,
-                        contentDescription = null,
-                        tint = VerdeBosqueAndino,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
                     Text(
-                        text = "Cambiar",
+                        text = location.parcelaName.ifBlank { "Parcela ${location.municipalityName}" },
+                        style = MaterialTheme.typography.titleSmall,
                         color = VerdeBosqueAndino,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Surface(
+                    color = if (isGpsActive) VerdeMentaSuave else FondoTierraClara,
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(
+                        1.dp,
+                        if (isGpsActive) VerdeHojaCultivo.copy(alpha = 0.45f) else BordeSutil
+                    )
+                ) {
+                    Text(
+                        text = if (isGpsActive) "GPS automático" else location.coordinateSource.displayLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isGpsActive) VerdeBosqueAndino else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
             }
+
+            // Jerarquía territorial a ancho completo
+            Text(
+                text = location.hierarchyLine(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Medium
+            )
 
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -139,6 +145,8 @@ fun ActiveLocationBanner(
                             style = MaterialTheme.typography.labelSmall,
                             color = VerdeBosqueAndino,
                             fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
@@ -152,20 +160,101 @@ fun ActiveLocationBanner(
                         style = MaterialTheme.typography.labelSmall,
                         color = AzulCieloNasa,
                         fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
-                Surface(
-                    color = FondoTierraClara,
-                    shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.dp, BordeSutil)
-                ) {
+            }
+
+            // Estado transparente de detección automática GPS si aplica
+            when (autoLocationStatus) {
+                is AutoLocationStatus.Detecting -> {
                     Text(
-                        text = location.coordinateSource.displayLabel,
+                        text = "Detectando ubicación actual del dispositivo...",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        color = AzulCieloNasa
                     )
+                }
+                is AutoLocationStatus.OutsideBolivia -> {
+                    Text(
+                        text = String.format(
+                            Locale.US,
+                            "GPS detectado fuera de Bolivia (%.2f°, %.2f°). Se mantiene tu parcela boliviana activa.",
+                            autoLocationStatus.latitude,
+                            autoLocationStatus.longitude
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFF7A4D00)
+                    )
+                }
+                is AutoLocationStatus.UnavailableFallback -> {
+                    Text(
+                        text = autoLocationStatus.reason,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                else -> Unit
+            }
+
+            // Botones de acción distribuidos sin compresión
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onChangeLocation,
+                    border = BorderStroke(1.2.dp, VerdeBosqueAndino),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("change_active_location_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.EditLocationAlt,
+                        contentDescription = null,
+                        tint = VerdeBosqueAndino,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "Cambiar parcela",
+                        color = VerdeBosqueAndino,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+
+                if (onRefreshGps != null) {
+                    OutlinedButton(
+                        onClick = onRefreshGps,
+                        border = BorderStroke(1.2.dp, AzulCieloNasa),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("refresh_auto_gps_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.GpsFixed,
+                            contentDescription = null,
+                            tint = AzulCieloNasa,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "Usar mi GPS",
+                            color = AzulCieloNasa,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                 }
             }
         }

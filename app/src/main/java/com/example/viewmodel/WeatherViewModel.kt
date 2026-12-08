@@ -15,8 +15,10 @@ import com.example.model.AgriculturalWeatherForecast
 import com.example.model.AgroClimateAlert
 import com.example.model.ConnectivityMode
 import com.example.model.CropAlertProfile
+import com.example.model.ExploreLocationSelection
 import com.example.model.WeatherUiState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -36,6 +38,8 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         alertEngine = alertEngine
     )
 
+    val catalog = locationRepository.catalog
+
     val activeLocation: StateFlow<AgriculturalLocation> = locationRepository.activeLocation
 
     private val _selectedCropProfile = MutableStateFlow(CropAlertProfile.GENERAL_ANDINO)
@@ -46,6 +50,18 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
 
     private val _weatherUiState = MutableStateFlow<WeatherUiState>(WeatherUiState.Loading)
     val weatherUiState: StateFlow<WeatherUiState> = _weatherUiState.asStateFlow()
+
+    // Bloque 2: Exploración manual de otra ubicación de Bolivia (NO sobrescribe activeLocation)
+    private val _exploreSelection = MutableStateFlow(ExploreLocationSelection.initial(catalog))
+    val exploreSelection: StateFlow<ExploreLocationSelection> = _exploreSelection.asStateFlow()
+
+    private val _exploredLocation = MutableStateFlow<AgriculturalLocation?>(null)
+    val exploredLocation: StateFlow<AgriculturalLocation?> = _exploredLocation.asStateFlow()
+
+    private val _exploredWeatherState = MutableStateFlow<WeatherUiState?>(null)
+    val exploredWeatherState: StateFlow<WeatherUiState?> = _exploredWeatherState.asStateFlow()
+
+    private var exploreJob: Job? = null
 
     val crossClimateAlertSummary: StateFlow<String?> = combine(
         activeLocation,
@@ -139,6 +155,83 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
     fun loadWeather(forceRefresh: Boolean = false) {
         val nextSeq = loadRequest.value.seq + 1L
         loadRequest.value = LoadRequest(seq = nextSeq, forceRefresh = forceRefresh)
+    }
+
+    fun selectExploreDepartment(departmentId: String) {
+        val dept = catalog.findDepartment(departmentId) ?: return
+        val provinces = catalog.provincesByDepartment[dept.id].orEmpty()
+        val prov = provinces.firstOrNull() ?: return
+        val municipalities = catalog.municipalitiesByProvince[prov.id].orEmpty()
+        val mun = municipalities.firstOrNull() ?: return
+        _exploreSelection.value = ExploreLocationSelection(
+            selectedDepartment = dept,
+            availableProvinces = provinces,
+            selectedProvince = prov,
+            availableMunicipalities = municipalities,
+            selectedMunicipality = mun
+        )
+        clearExploredWeather()
+    }
+
+    fun selectExploreProvince(provinceId: String) {
+        val current = _exploreSelection.value
+        val provinces = current.availableProvinces
+        val prov = provinces.firstOrNull { it.id == provinceId } ?: return
+        val municipalities = catalog.municipalitiesByProvince[prov.id].orEmpty()
+        val mun = municipalities.firstOrNull() ?: return
+        _exploreSelection.value = current.copy(
+            selectedProvince = prov,
+            availableMunicipalities = municipalities,
+            selectedMunicipality = mun
+        )
+        clearExploredWeather()
+    }
+
+    fun selectExploreMunicipality(municipalityId: String) {
+        val current = _exploreSelection.value
+        val mun = current.availableMunicipalities.firstOrNull { it.id == municipalityId } ?: return
+        _exploreSelection.value = current.copy(selectedMunicipality = mun)
+        clearExploredWeather()
+    }
+
+    fun clearExploredWeather() {
+        exploreJob?.cancel()
+        _exploredLocation.value = null
+        _exploredWeatherState.value = null
+    }
+
+    fun consultExploredWeather(forceRefresh: Boolean = true) {
+        val targetLoc = _exploreSelection.value.toAgriculturalLocation()
+        _exploredLocation.value = targetLoc
+        _exploredWeatherState.value = WeatherUiState.Loading
+        val canUseNetwork = _isOnlineAppMode.value && hasSystemInternetOrTest()
+
+        exploreJob?.cancel()
+        exploreJob = viewModelScope.launch {
+            try {
+                weatherRepository.streamWeatherForLocation(
+                    location = targetLoc,
+                    cropProfile = _selectedCropProfile.value,
+                    isOnline = canUseNetwork,
+                    forceRefresh = forceRefresh
+                ).collect { state ->
+                    _exploredWeatherState.value = state
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            }
+        }
+    }
+
+    fun adoptExploredAsActiveLocation(onAdopted: (AgriculturalLocation) -> Unit = {}) {
+        val target = _exploreSelection.value.toAgriculturalLocation().copy(
+            parcelaName = "Parcela ${_exploreSelection.value.selectedMunicipality.name}",
+            isActive = true
+        )
+        viewModelScope.launch {
+            val saved = locationRepository.saveAndActivateLocation(target)
+            onAdopted(saved)
+        }
     }
 
     private suspend fun loadWeatherInternal(

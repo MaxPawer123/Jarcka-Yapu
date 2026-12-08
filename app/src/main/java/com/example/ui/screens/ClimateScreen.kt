@@ -26,16 +26,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Air
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Thermostat
+import androidx.compose.material.icons.filled.TravelExplore
 import androidx.compose.material.icons.filled.Umbrella
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.WaterDrop
@@ -52,7 +58,9 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
@@ -63,6 +71,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -75,8 +84,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.data.BoliviaLocations
 import com.example.data.DepartamentoBolivia
 import com.example.data.ProvinciaBolivia
@@ -85,9 +97,12 @@ import com.example.model.AgriculturalWeatherForecast
 import com.example.model.AgroAlertRiskLevel
 import com.example.model.AgroAlertType
 import com.example.model.AgroClimateAlert
+import com.example.model.AutoLocationStatus
+import com.example.model.BoliviaTerritorialCatalog
 import com.example.model.ConnectivityMode
 import com.example.model.CropAlertProfile
 import com.example.model.DailyForecastPoint
+import com.example.model.ExploreLocationSelection
 import com.example.model.HourlyForecastPoint
 import com.example.model.WeatherUiState
 import com.example.ui.components.ActiveLocationBanner
@@ -133,10 +148,23 @@ fun ClimateScreen(
     onChangeLocation: () -> Unit,
     onToggleClimateAlerts: (Boolean) -> Unit = {},
     onRequestNotificationPermission: () -> Unit = {},
-    onTestClimateAlert: () -> Unit = {}
+    onTestClimateAlert: () -> Unit = {},
+    autoLocationStatus: AutoLocationStatus? = null,
+    onRefreshGps: (() -> Unit)? = null,
+    territorialCatalog: BoliviaTerritorialCatalog? = null,
+    exploreSelection: ExploreLocationSelection? = null,
+    exploredLocation: AgriculturalLocation? = null,
+    exploredWeatherState: WeatherUiState? = null,
+    onSelectExploreDepartment: ((String) -> Unit)? = null,
+    onSelectExploreProvince: ((String) -> Unit)? = null,
+    onSelectExploreMunicipality: ((String) -> Unit)? = null,
+    onConsultExploredWeather: (() -> Unit)? = null,
+    onClearExploredWeather: (() -> Unit)? = null,
+    onAdoptExploredLocation: (() -> Unit)? = null
 ) {
     var deptExpanded by remember { mutableStateOf(false) }
     var provExpanded by remember { mutableStateOf(false) }
+    var munExpanded by remember { mutableStateOf(false) }
 
     val timeFormatter = remember {
         SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.Builder().setLanguage("es").setRegion("BO").build())
@@ -147,43 +175,57 @@ fun ClimateScreen(
             .fillMaxSize()
             .background(FondoTierraClara)
             .testTag("climate_screen_list"),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // =========================================================================
+        // BLOQUE 1: MI UBICACIÓN ACTUAL (AUTOMÁTICA / ACTIVA GLOBAL)
+        // =========================================================================
         item {
-            ActiveLocationBanner(
-                location = activeLocation,
-                onChangeLocation = onChangeLocation
+            BlockSectionHeader(
+                icon = Icons.Filled.MyLocation,
+                title = stringResource(R.string.climate_my_location_title),
+                subtitle = "Pronóstico en tiempo real Open-Meteo (America/La_Paz) según tu ubicación activa.",
+                accentColor = VerdeBosqueAndino,
+                modifier = Modifier.testTag("climate_my_location_section")
             )
         }
 
-        // Selector territorial rápido en cascada + botón de recarga real
+        item {
+            ActiveLocationBanner(
+                location = activeLocation,
+                onChangeLocation = onChangeLocation,
+                autoLocationStatus = autoLocationStatus,
+                onRefreshGps = onRefreshGps
+            )
+        }
+
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
                 colors = CardDefaults.cardColors(containerColor = BlancoPuro),
                 border = BorderStroke(1.2.dp, BordeSutil),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = "Climatización Agrícola · Bolivia",
-                                style = MaterialTheme.typography.titleLarge,
+                                text = "Climatización de tu Parcela",
+                                style = MaterialTheme.typography.titleMedium,
                                 color = VerdeBosqueAndino,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Pronóstico real Open-Meteo (zona horaria America/La_Paz) según ubicación activa.",
+                                text = "${activeLocation.municipalityName}, ${activeLocation.departmentName}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -211,143 +253,49 @@ fun ClimateScreen(
                                     text = if (connectivityMode == ConnectivityMode.OFFLINE_CAMPO) "Modo Campo" else "Open-Meteo",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = VerdeBosqueAndino,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
                     }
 
-                    // 1. Departamento
-                    ExposedDropdownMenuBox(
-                        expanded = deptExpanded,
-                        onExpandedChange = { deptExpanded = !deptExpanded }
-                    ) {
-                        OutlinedTextField(
-                            value = selectedDepartment.nombre,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("1. Departamento de Bolivia") },
-                            leadingIcon = {
-                                Icon(Icons.Filled.Public, contentDescription = null, tint = VerdeBosqueAndino)
-                            },
-                            trailingIcon = {
-                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = deptExpanded)
-                            },
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = VerdeBosqueAndino,
-                                unfocusedBorderColor = VerdeHojaCultivo.copy(alpha = 0.5f),
-                                focusedLabelColor = VerdeBosqueAndino
-                            ),
-                            modifier = Modifier
-                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                                .fillMaxWidth()
-                                .testTag("department_selector")
-                        )
-                        ExposedDropdownMenu(
-                            expanded = deptExpanded,
-                            onDismissRequest = { deptExpanded = false }
-                        ) {
-                            BoliviaLocations.departamentos.forEach { dep ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = "${dep.nombre} (${dep.provincias.size} provincias)",
-                                            fontWeight = if (dep.id == selectedDepartment.id) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (dep.id == selectedDepartment.id) VerdeBosqueAndino else MaterialTheme.colorScheme.onSurface
-                                        )
-                                    },
-                                    onClick = {
-                                        deptExpanded = false
-                                        onSelectDepartment(dep.id)
-                                    },
-                                    modifier = Modifier.testTag("dept_option_${dep.id}")
-                                )
-                            }
-                        }
-                    }
-
-                    // 2. Provincia
-                    ExposedDropdownMenuBox(
-                        expanded = provExpanded,
-                        onExpandedChange = { provExpanded = !provExpanded }
-                    ) {
-                        OutlinedTextField(
-                            value = "${selectedProvince.nombre} (${selectedProvince.pisoEcologico.displayName})",
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("2. Provincia agrícola") },
-                            leadingIcon = {
-                                Icon(Icons.Filled.LocationOn, contentDescription = null, tint = TerracotaQuinua)
-                            },
-                            trailingIcon = {
-                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = provExpanded)
-                            },
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = VerdeBosqueAndino,
-                                unfocusedBorderColor = VerdeHojaCultivo.copy(alpha = 0.5f),
-                                focusedLabelColor = VerdeBosqueAndino
-                            ),
-                            modifier = Modifier
-                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                                .fillMaxWidth()
-                                .testTag("province_selector")
-                        )
-                        ExposedDropdownMenu(
-                            expanded = provExpanded,
-                            onDismissRequest = { provExpanded = false }
-                        ) {
-                            selectedDepartment.provincias.forEach { prov ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = "${prov.nombre} · ${prov.pisoEcologico.displayName}",
-                                            fontWeight = if (prov.id == selectedProvince.id) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (prov.id == selectedProvince.id) VerdeBosqueAndino else MaterialTheme.colorScheme.onSurface
-                                        )
-                                    },
-                                    onClick = {
-                                        provExpanded = false
-                                        onSelectProvince(prov.id)
-                                    },
-                                    modifier = Modifier.testTag("prov_option_${prov.id}")
-                                )
-                            }
-                        }
-                    }
-
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Button(
                             onClick = onRefreshWeather,
                             colors = ButtonDefaults.buttonColors(containerColor = VerdeBosqueAndino),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier
-                                .weight(1f)
                                 .heightIn(min = 48.dp)
                                 .testTag("refresh_open_meteo_button")
                         ) {
                             Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Actualizar clima")
+                            Text("Actualizar clima", maxLines = 1, softWrap = false)
                         }
                         OutlinedButton(
                             onClick = onChangeLocation,
                             border = BorderStroke(1.2.dp, AzulCieloNasa),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
                                 .testTag("open_full_location_from_clima_button")
                         ) {
                             Icon(Icons.Filled.LocationOn, contentDescription = null, tint = AzulCieloNasa, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Parcela", color = AzulCieloNasa)
+                            Text("Editar parcela", color = AzulCieloNasa, maxLines = 1, softWrap = false)
                         }
                     }
                 }
             }
         }
 
-        // Contenido por estado explícito WeatherUiState (verificando correspondencia exacta con activeLocation)
+        // Contenido de Bloque 1 según WeatherUiState (siempre coincidente con activeLocation)
         val expectedLocationKey = AgriculturalWeatherForecast.buildLocationKey(activeLocation)
         val expectedLocationLabel = activeLocation.hierarchyLine()
         fun matchesLocationLabelOrKey(stateKey: String, stateLabel: String, allowBlank: Boolean): Boolean {
@@ -506,6 +454,424 @@ fun ClimateScreen(
                 onTestAlert = onTestClimateAlert
             )
         }
+
+        // =========================================================================
+        // BLOQUE 2: CONSULTAR OTRA UBICACIÓN (EXPLORACIÓN MANUAL SIN SOBRESCRIBIR)
+        // =========================================================================
+        item {
+            HorizontalDivider(color = BordeSutil, modifier = Modifier.padding(vertical = 4.dp))
+        }
+
+        item {
+            BlockSectionHeader(
+                icon = Icons.Filled.TravelExplore,
+                title = stringResource(R.string.climate_explore_other_title),
+                subtitle = "Consulta otro departamento, provincia o municipio de Bolivia sin cambiar tu ubicación activa.",
+                accentColor = AzulCieloNasa,
+                modifier = Modifier.testTag("climate_explore_section")
+            )
+        }
+
+        item {
+            val useExploreCatalog = exploreSelection != null && territorialCatalog != null &&
+                onSelectExploreDepartment != null && onSelectExploreProvince != null
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = BlancoPuro),
+                border = BorderStroke(1.2.dp, AzulCieloNasa.copy(alpha = 0.45f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    val deptDisplayName = if (useExploreCatalog) exploreSelection!!.selectedDepartment.name else selectedDepartment.nombre
+                    val provDisplayName = if (useExploreCatalog) {
+                        "${exploreSelection!!.selectedProvince.name} (${exploreSelection.selectedProvince.ecologicalRegion})"
+                    } else {
+                        "${selectedProvince.nombre} (${selectedProvince.pisoEcologico.displayName})"
+                    }
+
+                    // 1. Departamento
+                    ExposedDropdownMenuBox(
+                        expanded = deptExpanded,
+                        onExpandedChange = { deptExpanded = !deptExpanded }
+                    ) {
+                        OutlinedTextField(
+                            value = deptDisplayName,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("1. Departamento de Bolivia") },
+                            leadingIcon = {
+                                Icon(Icons.Filled.Public, contentDescription = null, tint = VerdeBosqueAndino)
+                            },
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = deptExpanded)
+                            },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = AzulCieloNasa,
+                                unfocusedBorderColor = VerdeHojaCultivo.copy(alpha = 0.5f),
+                                focusedLabelColor = AzulCieloNasa
+                            ),
+                            modifier = Modifier
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                .fillMaxWidth()
+                                .testTag("department_selector")
+                        )
+                        ExposedDropdownMenu(
+                            expanded = deptExpanded,
+                            onDismissRequest = { deptExpanded = false }
+                        ) {
+                            if (useExploreCatalog) {
+                                territorialCatalog!!.departments.forEach { dep ->
+                                    val provCount = territorialCatalog.provincesByDepartment[dep.id]?.size ?: 0
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = "${dep.name} ($provCount provincias)",
+                                                fontWeight = if (dep.id == exploreSelection!!.selectedDepartment.id) FontWeight.Bold else FontWeight.Normal,
+                                                color = if (dep.id == exploreSelection.selectedDepartment.id) VerdeBosqueAndino else MaterialTheme.colorScheme.onSurface
+                                            )
+                                        },
+                                        onClick = {
+                                            deptExpanded = false
+                                            onSelectExploreDepartment!!.invoke(dep.id)
+                                        },
+                                        modifier = Modifier.testTag("dept_option_${dep.id}")
+                                    )
+                                }
+                            } else {
+                                BoliviaLocations.departamentos.forEach { dep ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = "${dep.nombre} (${dep.provincias.size} provincias)",
+                                                fontWeight = if (dep.id == selectedDepartment.id) FontWeight.Bold else FontWeight.Normal
+                                            )
+                                        },
+                                        onClick = {
+                                            deptExpanded = false
+                                            onSelectDepartment(dep.id)
+                                        },
+                                        modifier = Modifier.testTag("dept_option_${dep.id}")
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // 2. Provincia
+                    ExposedDropdownMenuBox(
+                        expanded = provExpanded,
+                        onExpandedChange = { provExpanded = !provExpanded }
+                    ) {
+                        OutlinedTextField(
+                            value = provDisplayName,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("2. Provincia agrícola") },
+                            leadingIcon = {
+                                Icon(Icons.Filled.LocationOn, contentDescription = null, tint = TerracotaQuinua)
+                            },
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = provExpanded)
+                            },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = AzulCieloNasa,
+                                unfocusedBorderColor = VerdeHojaCultivo.copy(alpha = 0.5f),
+                                focusedLabelColor = AzulCieloNasa
+                            ),
+                            modifier = Modifier
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                .fillMaxWidth()
+                                .testTag("province_selector")
+                        )
+                        ExposedDropdownMenu(
+                            expanded = provExpanded,
+                            onDismissRequest = { provExpanded = false }
+                        ) {
+                            if (useExploreCatalog) {
+                                exploreSelection!!.availableProvinces.forEach { prov ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = "${prov.name} · ${prov.ecologicalRegion}",
+                                                fontWeight = if (prov.id == exploreSelection.selectedProvince.id) FontWeight.Bold else FontWeight.Normal
+                                            )
+                                        },
+                                        onClick = {
+                                            provExpanded = false
+                                            onSelectExploreProvince!!.invoke(prov.id)
+                                        },
+                                        modifier = Modifier.testTag("prov_option_${prov.id}")
+                                    )
+                                }
+                            } else {
+                                selectedDepartment.provincias.forEach { prov ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text("${prov.nombre} · ${prov.pisoEcologico.displayName}")
+                                        },
+                                        onClick = {
+                                            provExpanded = false
+                                            onSelectProvince(prov.id)
+                                        },
+                                        modifier = Modifier.testTag("prov_option_${prov.id}")
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // 3. Municipio (cuando se usa el catálogo completo nacional)
+                    if (useExploreCatalog) {
+                        ExposedDropdownMenuBox(
+                            expanded = munExpanded,
+                            onExpandedChange = { munExpanded = !munExpanded }
+                        ) {
+                            OutlinedTextField(
+                                value = exploreSelection!!.selectedMunicipality.name,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("3. Municipio") },
+                                leadingIcon = {
+                                    Icon(Icons.Filled.LocationOn, contentDescription = null, tint = AzulCieloNasa)
+                                },
+                                trailingIcon = {
+                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = munExpanded)
+                                },
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = AzulCieloNasa,
+                                    unfocusedBorderColor = VerdeHojaCultivo.copy(alpha = 0.5f),
+                                    focusedLabelColor = AzulCieloNasa
+                                ),
+                                modifier = Modifier
+                                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                    .fillMaxWidth()
+                                    .testTag("explore_municipality_selector")
+                            )
+                            ExposedDropdownMenu(
+                                expanded = munExpanded,
+                                onDismissRequest = { munExpanded = false }
+                            ) {
+                                exploreSelection.availableMunicipalities.forEach { mun ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = mun.name,
+                                                fontWeight = if (mun.id == exploreSelection.selectedMunicipality.id) FontWeight.Bold else FontWeight.Normal
+                                            )
+                                        },
+                                        onClick = {
+                                            munExpanded = false
+                                            onSelectExploreMunicipality?.invoke(mun.id)
+                                        },
+                                        modifier = Modifier.testTag("mun_option_${mun.id}")
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Button(
+                        onClick = {
+                            if (onConsultExploredWeather != null) {
+                                onConsultExploredWeather()
+                            } else {
+                                onRefreshWeather()
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = AzulCieloNasa),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("consult_other_weather_button")
+                    ) {
+                        Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.climate_explore_action), maxLines = 1, softWrap = false)
+                    }
+                }
+            }
+        }
+
+        if (exploredWeatherState != null && exploredLocation != null) {
+            item {
+                ExploredWeatherBannerCard(
+                    exploredLocation = exploredLocation,
+                    onAdoptAsActive = onAdoptExploredLocation,
+                    onClear = onClearExploredWeather
+                )
+            }
+
+            when (exploredWeatherState) {
+                is WeatherUiState.Loading -> {
+                    item {
+                        WeatherLoadingCard(location = exploredLocation)
+                    }
+                }
+                is WeatherUiState.Empty -> {
+                    item {
+                        WeatherEmptyCard(
+                            locationLabel = exploredWeatherState.locationLabel,
+                            message = exploredWeatherState.message,
+                            onRetry = { onConsultExploredWeather?.invoke() },
+                            cardTestTag = "explored_weather_empty_card"
+                        )
+                    }
+                }
+                is WeatherUiState.Error -> {
+                    item {
+                        WeatherErrorCard(
+                            locationLabel = exploredWeatherState.locationLabel.ifBlank { exploredLocation.hierarchyLine() },
+                            message = exploredWeatherState.message,
+                            onRetry = { onConsultExploredWeather?.invoke() }
+                        )
+                    }
+                }
+                is WeatherUiState.Cached -> {
+                    item {
+                        CurrentWeatherOverviewCard(
+                            forecast = exploredWeatherState.forecast,
+                            activeLocation = exploredLocation,
+                            sourceLabel = "Consulta manual · Caché Room",
+                            updatedLabel = timeFormatter.format(Date(exploredWeatherState.forecast.fetchedAtMillis)),
+                            isLiveBadge = false,
+                            cardTestTag = "explored_weather_live_card"
+                        )
+                    }
+                    if (exploredWeatherState.forecast.dailyForecast.isNotEmpty()) {
+                        item {
+                            DailySevenDayForecastCard(dailyPoints = exploredWeatherState.forecast.dailyForecast)
+                        }
+                    }
+                }
+                is WeatherUiState.Success -> {
+                    item {
+                        CurrentWeatherOverviewCard(
+                            forecast = exploredWeatherState.forecast,
+                            activeLocation = exploredLocation,
+                            sourceLabel = "Consulta manual · En vivo Open-Meteo",
+                            updatedLabel = timeFormatter.format(Date(exploredWeatherState.forecast.fetchedAtMillis)),
+                            isLiveBadge = true,
+                            cardTestTag = "explored_weather_live_card"
+                        )
+                    }
+                    if (exploredWeatherState.forecast.dailyForecast.isNotEmpty()) {
+                        item {
+                            DailySevenDayForecastCard(dailyPoints = exploredWeatherState.forecast.dailyForecast)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BlockSectionHeader(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    accentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(icon, contentDescription = null, tint = accentColor, modifier = Modifier.size(22.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                color = accentColor,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ExploredWeatherBannerCard(
+    exploredLocation: AgriculturalLocation,
+    onAdoptAsActive: (() -> Unit)?,
+    onClear: (() -> Unit)?
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("explored_weather_section"),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = AzulCieloSuave),
+        border = BorderStroke(1.2.dp, AzulCieloNasa)
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Ubicación consultada (exploración manual)",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = AzulCieloNasa,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                if (onClear != null) {
+                    IconButton(
+                        onClick = onClear,
+                        modifier = Modifier.minimumInteractiveComponentSize()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "Cerrar consulta manual",
+                            tint = AzulCieloNasa
+                        )
+                    }
+                }
+            }
+            Text(
+                text = "${exploredLocation.municipalityName} · ${exploredLocation.provinceName}, ${exploredLocation.departmentName}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = VerdeBosqueAndino,
+                fontWeight = FontWeight.SemiBold
+            )
+            if (onAdoptAsActive != null) {
+                OutlinedButton(
+                    onClick = onAdoptAsActive,
+                    border = BorderStroke(1.2.dp, VerdeBosqueAndino),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("adopt_explored_weather_location_button")
+                ) {
+                    Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = VerdeBosqueAndino, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.explore_adopt_active),
+                        color = VerdeBosqueAndino,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -549,12 +915,13 @@ private fun WeatherLoadingCard(location: AgriculturalLocation) {
 private fun WeatherEmptyCard(
     locationLabel: String,
     message: String,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    cardTestTag: String = "weather_empty_card"
 ) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("weather_empty_card"),
+            .testTag(cardTestTag),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = DoradoSuave),
         border = BorderStroke(1.2.dp, DoradoAltiplano)
@@ -654,6 +1021,7 @@ private fun WeatherErrorCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WeatherCacheStatusBanner(
     cacheAgeMinutes: Long,
@@ -678,10 +1046,10 @@ private fun WeatherCacheStatusBanner(
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -711,6 +1079,8 @@ private fun WeatherCacheStatusBanner(
                             style = MaterialTheme.typography.labelSmall,
                             color = BlancoPuro,
                             fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
@@ -761,13 +1131,14 @@ private fun CurrentWeatherOverviewCard(
     activeLocation: AgriculturalLocation,
     sourceLabel: String,
     updatedLabel: String,
-    isLiveBadge: Boolean = false
+    isLiveBadge: Boolean = false,
+    cardTestTag: String = "weather_live_card"
 ) {
     val today = forecast.todayForecast()
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("weather_live_card"),
+            .testTag(cardTestTag),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = BlancoPuro),
         border = BorderStroke(1.3.dp, AzulCieloNasa.copy(alpha = 0.55f)),
@@ -777,12 +1148,12 @@ private fun CurrentWeatherOverviewCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = "${activeLocation.departmentName} → Prov. ${activeLocation.provinceName}",
                         style = MaterialTheme.typography.labelMedium,
@@ -817,6 +1188,8 @@ private fun CurrentWeatherOverviewCard(
                         style = MaterialTheme.typography.labelSmall,
                         color = VerdeBosqueAndino,
                         fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
@@ -828,12 +1201,12 @@ private fun CurrentWeatherOverviewCard(
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
+                FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(14.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -900,7 +1273,7 @@ private fun CurrentWeatherOverviewCard(
                 )
                 WeatherMetricBox(
                     icon = Icons.Filled.Umbrella,
-                    label = "Precipitación",
+                    label = "Lluvia",
                     value = String.format(Locale.US, "%.1f mm", forecast.current.precipitationMm),
                     subLabel = String.format(Locale.US, "Lluvia %.1f mm", forecast.current.rainMm),
                     tint = VerdeHojaCultivo,
@@ -980,7 +1353,7 @@ private fun WeatherMetricBox(
         border = BorderStroke(1.dp, BordeSutil)
     ) {
         Column(
-            modifier = Modifier.padding(10.dp),
+            modifier = Modifier.padding(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
@@ -989,17 +1362,23 @@ private fun WeatherMetricBox(
                 text = value,
                 style = MaterialTheme.typography.titleSmall,
                 color = tint,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = subLabel,
                 style = MaterialTheme.typography.labelSmall,
-                color = VerdeHojaCultivo
+                color = VerdeHojaCultivo,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -1021,7 +1400,9 @@ private fun SmallMetaPill(icon: ImageVector, text: String) {
                 text = text,
                 style = MaterialTheme.typography.labelSmall,
                 color = VerdeBosqueAndino,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -1087,6 +1468,7 @@ private fun AgroAlertsSectionHeader(alertCount: Int) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AgroClimateAlertCard(alert: AgroClimateAlert) {
     val bg = when (alert.riskLevel) {
@@ -1120,15 +1502,15 @@ private fun AgroClimateAlertCard(alert: AgroClimateAlert) {
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
+            // FlowRow evita que el título de la alerta se parta en varias líneas verticales junto a UrgencyPill
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(icon, contentDescription = alert.type.displayName, tint = accent)
                     Text(
@@ -1271,6 +1653,7 @@ private fun HourlyForecastStripCard(hourlyPoints: List<HourlyForecastPoint>) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DailySevenDayForecastCard(dailyPoints: List<DailyForecastPoint>) {
     Card(
@@ -1302,10 +1685,10 @@ private fun DailySevenDayForecastCard(dailyPoints: List<DailyForecastPoint>) {
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
                                 text = "${day.dayLabel} (${day.dateIso})",
@@ -1325,9 +1708,10 @@ private fun DailySevenDayForecastCard(dailyPoints: List<DailyForecastPoint>) {
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
                                 text = String.format(
@@ -1350,9 +1734,10 @@ private fun DailySevenDayForecastCard(dailyPoints: List<DailyForecastPoint>) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
                                 text = "Sol: ${day.sunriseIso} – ${day.sunsetIso}",
@@ -1476,7 +1861,7 @@ private fun BackgroundNotificationControlsCard(
             ) {
                 Icon(Icons.Filled.NotificationsActive, contentDescription = null, tint = AzulCieloNasa, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Evaluar condiciones y probar notificación", color = AzulCieloNasa)
+                Text("Evaluar condiciones y probar notificación", color = AzulCieloNasa, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

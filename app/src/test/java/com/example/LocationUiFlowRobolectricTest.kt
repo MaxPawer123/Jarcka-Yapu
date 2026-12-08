@@ -15,7 +15,12 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import com.example.auth.AuthRepository
+import com.example.auth.AuthUserProfile
+import com.example.data.preferences.AppPreferencesRepository
+import org.junit.After
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,6 +30,24 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class LocationUiFlowRobolectricTest {
+
+    @Before
+    fun seedAuthenticatedSession() {
+        AuthRepository.setAuthenticatedTestUserForTest(
+            AuthUserProfile(
+                uid = "test_user_location_flow",
+                displayName = "Productor Aroma",
+                email = "aroma@jarkayapu.bo"
+            )
+        )
+        AppPreferencesRepository.setOnboardingCompletedOverrideForTest(true)
+    }
+
+    @After
+    fun clearAuthenticatedSession() {
+        AuthRepository.setAuthenticatedTestUserForTest(null)
+        AppPreferencesRepository.setOnboardingCompletedOverrideForTest(null)
+    }
 
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()

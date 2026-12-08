@@ -200,7 +200,10 @@ fun UrgencyPill(urgency: UrgencyLevel, modifier: Modifier = Modifier) {
                 text = urgency.label,
                 style = MaterialTheme.typography.labelMedium,
                 color = fg,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -224,6 +227,9 @@ fun CategoryBadge(category: ProblemCategory, modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.labelMedium,
             color = fg,
             fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
         )
     }

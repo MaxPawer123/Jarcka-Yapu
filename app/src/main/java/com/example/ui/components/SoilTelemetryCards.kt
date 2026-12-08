@@ -42,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.NasaPowerAgroSeries
 import com.example.model.ParcelSlopeLevel
@@ -64,6 +65,7 @@ import com.example.ui.theme.VerdeHojaCultivo
 import com.example.ui.theme.VerdeMentaSuave
 import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NasaPowerTelemetryPanelCard(
     series: NasaPowerAgroSeries,
@@ -81,13 +83,12 @@ fun NasaPowerTelemetryPanelCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(
-                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -120,6 +121,8 @@ fun NasaPowerTelemetryPanelCard(
                         style = MaterialTheme.typography.labelSmall,
                         color = AzulCieloNasa,
                         fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
@@ -449,6 +452,7 @@ fun SoilConsultationContextCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SoilDiagnosisSummaryCard(diagnosis: SoilDiagnosisReport) {
     Card(
@@ -463,13 +467,12 @@ fun SoilDiagnosisSummaryCard(diagnosis: SoilDiagnosisReport) {
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(
-                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -525,6 +528,7 @@ fun SoilDiagnosisSummaryCard(diagnosis: SoilDiagnosisReport) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SoilRecommendationCard(rec: SoilConservationRecommendation) {
     Card(
@@ -539,10 +543,10 @@ fun SoilRecommendationCard(rec: SoilConservationRecommendation) {
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Surface(color = VerdeMentaSuave, shape = RoundedCornerShape(8.dp)) {
                     Text(
@@ -550,6 +554,8 @@ fun SoilRecommendationCard(rec: SoilConservationRecommendation) {
                         style = MaterialTheme.typography.labelSmall,
                         color = VerdeBosqueAndino,
                         fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
@@ -558,6 +564,8 @@ fun SoilRecommendationCard(rec: SoilConservationRecommendation) {
                         text = rec.ecologicalAdaptation,
                         style = MaterialTheme.typography.labelSmall,
                         color = AzulCieloNasa,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }

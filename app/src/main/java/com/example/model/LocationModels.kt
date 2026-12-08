@@ -131,6 +131,118 @@ data class BoliviaTerritorialCatalog(
 
     fun findMunicipality(municipalityId: String?): MunicipalityLocation? =
         allMunicipalities.firstOrNull { it.id == municipalityId }
+
+    fun findNearestMatch(latitude: Double, longitude: Double): TerritorialMatchResult? {
+        if (allMunicipalities.isEmpty()) return null
+        val nearestMun = allMunicipalities.minByOrNull { mun ->
+            haversineDistanceKm(latitude, longitude, mun.latitude, mun.longitude)
+        } ?: return null
+        val distanceKm = haversineDistanceKm(latitude, longitude, nearestMun.latitude, nearestMun.longitude)
+        val prov = findProvince(nearestMun.provinceId) ?: return null
+        val dept = findDepartment(nearestMun.departmentId) ?: return null
+        val communities = communitiesByMunicipality[nearestMun.id].orEmpty()
+        val nearestCommunity = communities
+            .filter { it.latitude != null && it.longitude != null }
+            .map { comm ->
+                comm to haversineDistanceKm(latitude, longitude, comm.latitude!!, comm.longitude!!)
+            }
+            .filter { (_, dist) -> dist <= 25.0 }
+            .minByOrNull { it.second }
+            ?.first
+
+        return TerritorialMatchResult(
+            department = dept,
+            province = prov,
+            municipality = nearestMun,
+            nearestCommunity = nearestCommunity,
+            distanceKm = distanceKm
+        )
+    }
+}
+
+data class TerritorialMatchResult(
+    val department: Department,
+    val province: Province,
+    val municipality: MunicipalityLocation,
+    val nearestCommunity: RuralCommunity?,
+    val distanceKm: Double
+)
+
+data class ExploreLocationSelection(
+    val selectedDepartment: Department,
+    val availableProvinces: List<Province>,
+    val selectedProvince: Province,
+    val availableMunicipalities: List<MunicipalityLocation>,
+    val selectedMunicipality: MunicipalityLocation
+) {
+    fun toAgriculturalLocation(): AgriculturalLocation = AgriculturalLocation(
+        id = "explore_${selectedMunicipality.id}",
+        departmentId = selectedDepartment.id,
+        departmentName = selectedDepartment.name,
+        provinceId = selectedProvince.id,
+        provinceName = selectedProvince.name,
+        municipalityId = selectedMunicipality.id,
+        municipalityName = selectedMunicipality.name,
+        communityName = "",
+        parcelaName = "Consulta manual · ${selectedMunicipality.name}",
+        latitude = selectedMunicipality.latitude,
+        longitude = selectedMunicipality.longitude,
+        altitudeMeters = selectedMunicipality.altitudeMeters ?: selectedProvince.defaultAltitudeMeters,
+        coordinateSource = CoordinateSource.CATALOG_MUNICIPAL,
+        ecologicalRegion = selectedMunicipality.ecologicalRegion ?: selectedProvince.ecologicalRegion,
+        communityId = null,
+        isFavorite = false,
+        isActive = false
+    )
+
+    companion object {
+        fun initial(catalog: BoliviaTerritorialCatalog, defaultDeptId: String = "cochabamba"): ExploreLocationSelection {
+            val dept = catalog.findDepartment(defaultDeptId)
+                ?: catalog.departments.first()
+            val provinces = catalog.provincesByDepartment[dept.id].orEmpty()
+            val prov = provinces.first()
+            val municipalities = catalog.municipalitiesByProvince[prov.id].orEmpty()
+            val mun = municipalities.first()
+            return ExploreLocationSelection(
+                selectedDepartment = dept,
+                availableProvinces = provinces,
+                selectedProvince = prov,
+                availableMunicipalities = municipalities,
+                selectedMunicipality = mun
+            )
+        }
+    }
+}
+
+sealed interface AutoLocationStatus {
+    data object Idle : AutoLocationStatus
+    data object Detecting : AutoLocationStatus
+    data class SyncedGps(val label: String, val distanceKm: Double) : AutoLocationStatus
+    data class OutsideBolivia(val latitude: Double, val longitude: Double) : AutoLocationStatus
+    data object PermissionNeeded : AutoLocationStatus
+    data class UnavailableFallback(val reason: String) : AutoLocationStatus
+}
+
+fun isWithinBoliviaBounds(latitude: Double, longitude: Double): Boolean {
+    return latitude in -23.1..-9.4 && longitude in -70.0..-57.2
+}
+
+fun haversineDistanceKm(
+    lat1: Double,
+    lon1: Double,
+    lat2: Double,
+    lon2: Double
+): Double {
+    val earthRadiusKm = 6371.0
+    val dLat = Math.toRadians(lat2 - lat1)
+    val dLon = Math.toRadians(lon2 - lon1)
+    val radLat1 = Math.toRadians(lat1)
+    val radLat2 = Math.toRadians(lat2)
+    val a = kotlin.math.sin(dLat / 2.0) * kotlin.math.sin(dLat / 2.0) +
+        kotlin.math.cos(radLat1) * kotlin.math.cos(radLat2) *
+        kotlin.math.sin(dLon / 2.0) * kotlin.math.sin(dLon / 2.0)
+    val c = 2.0 * kotlin.math.atan2(kotlin.math.sqrt(a), kotlin.math.sqrt(1.0 - a))
+    return earthRadiusKm * c
 }
 
 /**

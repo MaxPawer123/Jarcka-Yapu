@@ -22,12 +22,15 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.printToString
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.example.auth.AuthRepository
+import com.example.auth.AuthUserProfile
 import com.example.data.BoliviaLocations
 import com.example.data.LocalAgronomyDataset
 import com.example.data.PisoEcologico
 import com.example.data.local.JarkaYapuDatabase
 import com.example.data.local.NasaPowerCacheEntity
 import com.example.data.local.WeatherCacheEntity
+import com.example.data.preferences.AppPreferencesRepository
 import com.example.data.repository.LocationRepository
 import com.example.model.AgriculturalWeatherForecast
 import com.example.model.CostEntryEntity
@@ -81,11 +84,21 @@ class AppStartupRobolectricTest {
     @Before
     fun clearFileProviderCacheBeforeTest() {
         clearFileProviderStaticCache()
+        AuthRepository.setAuthenticatedTestUserForTest(
+            AuthUserProfile(
+                uid = "test_user_startup",
+                displayName = "Agricultor Aroma",
+                email = "agricultor@jarkayapu.bo"
+            )
+        )
+        AppPreferencesRepository.setOnboardingCompletedOverrideForTest(true)
     }
 
     @After
     fun resetTestHooksAfterTest() {
         DiagnosisPdfReportGenerator.resetDefaultBackendForTest()
+        AuthRepository.setAuthenticatedTestUserForTest(null)
+        AppPreferencesRepository.setOnboardingCompletedOverrideForTest(null)
         clearFileProviderStaticCache()
     }
 
@@ -144,21 +157,26 @@ class AppStartupRobolectricTest {
         composeRule.onNodeWithTag("back_from_diagnosis_button").performClick()
         composeRule.waitForIdle()
 
-        // Navigate across Clima, Suelos, Cuaderno (verificando selector nacional de Bolivia)
+        // Navigate across Clima, Suelos, Cuaderno (verificando selector nacional en Bloque 2)
         composeRule.onNodeWithTag("nav_clima").performClick()
         composeRule.waitForIdle()
+        waitAndScrollToTag("climate_screen_list", "department_selector")
         composeRule.onNodeWithTag("department_selector").assertExists()
+        waitAndScrollToTag("climate_screen_list", "province_selector")
         composeRule.onNodeWithTag("province_selector").assertExists()
 
-        // Cambiar a Cochabamba y comprobar cascada de provincia
+        // Cambiar a Cochabamba en Bloque 2 y comprobar cascada de provincia
+        waitAndScrollToTag("climate_screen_list", "department_selector")
         composeRule.onNodeWithTag("department_selector").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("dept_option_cochabamba").performClick()
+        composeRule.onNodeWithTag("dept_option_cochabamba").performScrollTo().performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("nav_suelos").performClick()
         composeRule.waitForIdle()
+        waitAndScrollToTag("soil_screen_list", "department_selector")
         composeRule.onNodeWithTag("department_selector").assertExists()
+        waitAndScrollToTag("soil_screen_list", "province_selector")
         composeRule.onNodeWithTag("province_selector").assertExists()
 
         composeRule.onNodeWithTag("nav_cuaderno").performClick()
@@ -688,15 +706,24 @@ class AppStartupRobolectricTest {
         waitAndScrollToTag("soil_screen_list", "nasa_empty_card")
         assertTrue(composeRule.onAllNodesWithTag("nasa_telemetry_card").fetchSemanticsNodes().isEmpty())
 
-        // Verificar que cambiar departamento en Clima a Santa Cruz limpia inmediatamente los datos de Cochabamba
+        // Verificar que consultar otra ubicación en Bloque 2 (Santa Cruz) muestra su sección separada
+        // sin borrar ni sobrescribir el clima activo de Mi ubicación actual (Cochabamba)
         composeRule.onNodeWithTag("nav_clima").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("climate_screen_list").performScrollToNode(hasTestTag("department_selector"))
+        waitAndScrollToTag("climate_screen_list", "department_selector")
         composeRule.onNodeWithTag("department_selector").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("dept_option_santa_cruz").performScrollTo().performClick()
-        waitAndScrollToTag("climate_screen_list", "weather_empty_card")
-        assertTrue(composeRule.onAllNodesWithTag("weather_live_card").fetchSemanticsNodes().isEmpty())
+        composeRule.waitForIdle()
+        waitAndScrollToTag("climate_screen_list", "consult_other_weather_button")
+        composeRule.onNodeWithTag("consult_other_weather_button").performScrollTo().performClick()
+        waitAndScrollToTag("climate_screen_list", "explored_weather_empty_card")
+        waitAndScrollToTag("climate_screen_list", "weather_live_card")
+        assertTrue(
+            composeRule.onAllNodes(
+                hasAnyAncestor(hasTestTag("weather_live_card")) and hasText(weatherCoords, substring = true)
+            ).fetchSemanticsNodes().isNotEmpty()
+        )
 
         // 4. Realizar diagnóstico -> Guardar en Mi Parcela -> Generar PDF -> Verificar en Cuaderno
         composeRule.onNodeWithTag("nav_diagnostico").performClick()
@@ -760,8 +787,13 @@ class AppStartupRobolectricTest {
 
         composeRule.onNodeWithTag("nav_cuaderno").performClick()
         composeRule.waitForIdle()
+        waitAndScrollToTag("notebook_screen_list", "tab_notebook_parcels")
         composeRule.onNodeWithTag("tab_notebook_parcels").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
+            runCatching {
+                composeRule.onNodeWithTag("notebook_screen_list")
+                    .performScrollToNode(hasText("Polilla de la quinua", substring = true))
+            }
             composeRule.onAllNodesWithText("Polilla de la quinua", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         assertTrue(

@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -45,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.AgriculturalLocation
 import com.example.model.CostEntryEntity
@@ -87,7 +90,9 @@ fun NotebookScreen(
     ) -> Unit,
     onDeleteCostEntry: (Long) -> Unit,
     activeLocation: AgriculturalLocation? = null,
-    onChangeLocation: () -> Unit = {}
+    onChangeLocation: () -> Unit = {},
+    autoLocationStatus: com.example.model.AutoLocationStatus? = null,
+    onRefreshGps: (() -> Unit)? = null
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var showAddExpenseDialog by remember { mutableStateOf(false) }
@@ -96,153 +101,171 @@ fun NotebookScreen(
         SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("es", "BO"))
     }
 
-    Column(
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .testTag("notebook_screen_list"),
+        contentPadding = PaddingValues(bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (activeLocation != null) {
-            ActiveLocationBanner(
-                location = activeLocation,
-                onChangeLocation = onChangeLocation,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-            )
+            item(key = "notebook_active_location") {
+                ActiveLocationBanner(
+                    location = activeLocation,
+                    onChangeLocation = onChangeLocation,
+                    autoLocationStatus = autoLocationStatus,
+                    onRefreshGps = onRefreshGps,
+                    modifier = Modifier.padding(start = 16.dp, top = 10.dp, end = 16.dp)
+                )
+            }
         }
 
         // Resumen financiero y de parcelas
-        Surface(
-            color = VerdeBosqueAndino,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        item(key = "notebook_summary_banner") {
+            Surface(
+                color = VerdeBosqueAndino,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = "Total Invertido en Parcelas",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = VerdeMentaSuave
-                    )
-                    Text(
-                        text = "Bs ${"%.2f".format(totalCostBs)}",
-                        style = MaterialTheme.typography.displaySmall,
-                        color = BlancoPuro
-                    )
-                    Text(
-                        text = "${costEntries.size} gastos · ${savedDiagnoses.size} diagnósticos guardados",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = DoradoAltiplano
-                    )
-                }
-
-                Button(
-                    onClick = { showAddExpenseDialog = true },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = DoradoAltiplano,
-                        contentColor = VerdeBosqueAndino
-                    ),
+                Row(
                     modifier = Modifier
-                        .heightIn(min = 52.dp)
-                        .testTag("add_new_expense_button")
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Filled.Add, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text("Gasto", fontWeight = FontWeight.Bold)
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "Total Invertido en Parcelas",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = VerdeMentaSuave
+                        )
+                        Text(
+                            text = "Bs ${"%.2f".format(totalCostBs)}",
+                            style = MaterialTheme.typography.displaySmall,
+                            color = BlancoPuro
+                        )
+                        Text(
+                            text = "${costEntries.size} gastos · ${savedDiagnoses.size} diagnósticos guardados",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = DoradoAltiplano
+                        )
+                    }
+
+                    Button(
+                        onClick = { showAddExpenseDialog = true },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = DoradoAltiplano,
+                            contentColor = VerdeBosqueAndino
+                        ),
+                        modifier = Modifier
+                            .heightIn(min = 52.dp)
+                            .testTag("add_new_expense_button")
+                    ) {
+                        Icon(Icons.Filled.Add, contentDescription = null)
+                        Spacer(Modifier.width(4.dp))
+                        Text("Gasto", fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
 
-        TabRow(
-            selectedTabIndex = selectedTab,
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentColor = VerdeBosqueAndino
-        ) {
-            Tab(
-                selected = selectedTab == 0,
-                onClick = { selectedTab = 0 },
-                modifier = Modifier
-                    .heightIn(min = 52.dp)
-                    .testTag("tab_notebook_costs"),
-                text = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(Icons.Filled.ReceiptLong, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text("Costos (Bs.)", style = MaterialTheme.typography.labelLarge)
+        item(key = "notebook_tab_row") {
+            TabRow(
+                selectedTabIndex = selectedTab,
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = VerdeBosqueAndino
+            ) {
+                Tab(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    modifier = Modifier
+                        .heightIn(min = 52.dp)
+                        .testTag("tab_notebook_costs"),
+                    text = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Filled.ReceiptLong, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Text(
+                                text = "Costos (Bs.)",
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
-                }
-            )
-            Tab(
-                selected = selectedTab == 1,
-                onClick = { selectedTab = 1 },
-                modifier = Modifier
-                    .heightIn(min = 52.dp)
-                    .testTag("tab_notebook_parcels"),
-                text = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(Icons.Filled.Agriculture, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text("Parcelas (${savedDiagnoses.size})", style = MaterialTheme.typography.labelLarge)
+                )
+                Tab(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    modifier = Modifier
+                        .heightIn(min = 52.dp)
+                        .testTag("tab_notebook_parcels"),
+                    text = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Filled.Agriculture, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Text(
+                                text = "Parcelas (${savedDiagnoses.size})",
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
-                }
-            )
+                )
+            }
         }
 
         if (selectedTab == 0) {
             if (costEntries.isEmpty()) {
-                EmptyNotebookState(
-                    icon = Icons.Filled.ReceiptLong,
-                    title = "Aún no tienes gastos registrados",
-                    subtitle = "Presiona '+ Gasto' o registra insumos y jornales desde cualquier diagnóstico.",
-                    actionLabel = "Registrar primer gasto",
-                    onAction = { showAddExpenseDialog = true }
-                )
+                item(key = "notebook_empty_costs") {
+                    EmptyNotebookState(
+                        icon = Icons.Filled.ReceiptLong,
+                        title = "Aún no tienes gastos registrados",
+                        subtitle = "Presiona '+ Gasto' o registra insumos y jornales desde cualquier diagnóstico.",
+                        actionLabel = "Registrar primer gasto",
+                        onAction = { showAddExpenseDialog = true }
+                    )
+                }
             } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(costEntries, key = { it.id }) { entry ->
-                        CostEntryCard(
-                            entry = entry,
-                            formattedDate = dateFormatter.format(Date(entry.timestampMillis)),
-                            onDelete = { onDeleteCostEntry(entry.id) }
-                        )
-                    }
+                items(costEntries, key = { "cost_${it.id}" }) { entry ->
+                    CostEntryCard(
+                        entry = entry,
+                        formattedDate = dateFormatter.format(Date(entry.timestampMillis)),
+                        onDelete = { onDeleteCostEntry(entry.id) },
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
                 }
             }
         } else {
             if (savedDiagnoses.isEmpty()) {
-                EmptyNotebookState(
-                    icon = Icons.Filled.Agriculture,
-                    title = "Sin diagnósticos guardados todavía",
-                    subtitle = "Cuando consultes una plaga o enfermedad, toca 'Guardar en Parcela' para llevar tu historial.",
-                    actionLabel = null,
-                    onAction = {}
-                )
+                item(key = "notebook_empty_parcels") {
+                    EmptyNotebookState(
+                        icon = Icons.Filled.Agriculture,
+                        title = "Sin diagnósticos guardados todavía",
+                        subtitle = "Cuando consultes una plaga o enfermedad, toca 'Guardar en Parcela' para llevar tu historial.",
+                        actionLabel = null,
+                        onAction = {}
+                    )
+                }
             } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(savedDiagnoses, key = { it.id }) { saved ->
-                        SavedParcelCard(
-                            saved = saved,
-                            formattedDate = dateFormatter.format(Date(saved.timestampMillis)),
-                            onOpen = { onOpenSavedDiagnosis(saved) },
-                            onGeneratePdf = { onGenerateSavedPdf(saved) },
-                            onDelete = { onDeleteSavedDiagnosis(saved.id) }
-                        )
-                    }
+                items(savedDiagnoses, key = { "saved_${it.id}" }) { saved ->
+                    SavedParcelCard(
+                        saved = saved,
+                        formattedDate = dateFormatter.format(Date(saved.timestampMillis)),
+                        onOpen = { onOpenSavedDiagnosis(saved) },
+                        onGeneratePdf = { onGenerateSavedPdf(saved) },
+                        onDelete = { onDeleteSavedDiagnosis(saved.id) },
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
                 }
             }
         }
@@ -268,10 +291,11 @@ fun NotebookScreen(
 private fun CostEntryCard(
     entry: CostEntryEntity,
     formattedDate: String,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.2.dp, BordeSutil)
@@ -314,7 +338,10 @@ private fun CostEntryCard(
                 Text(
                     text = "Insumo: Bs ${"%.2f".format(entry.inputCostBs)} | Jornales: ${entry.laborDays} × Bs ${"%.0f".format(entry.laborDailyRateBs)}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
                 )
                 IconButton(
                     onClick = onDelete,
@@ -343,18 +370,20 @@ private fun CostEntryCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SavedParcelCard(
     saved: SavedDiagnosisEntity,
     formattedDate: String,
     onOpen: () -> Unit,
     onGeneratePdf: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val urgency = runCatching { UrgencyLevel.valueOf(saved.urgencyName) }.getOrDefault(UrgencyLevel.MEDIO)
 
     Card(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onOpen)
             .testTag("saved_parcel_card_${saved.id}"),
@@ -366,15 +395,14 @@ private fun SavedParcelCard(
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Surface(
                     color = VerdeMentaSuave,
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.weight(1f, fill = false)
+                    shape = RoundedCornerShape(8.dp)
                 ) {
                     val territorialLabel = saved.territorialHierarchyLine()
                         .ifBlank { saved.municipalityName }
@@ -383,6 +411,8 @@ private fun SavedParcelCard(
                         style = MaterialTheme.typography.labelSmall,
                         color = VerdeBosqueAndino,
                         fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
